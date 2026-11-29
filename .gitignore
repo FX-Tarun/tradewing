@@ -39,3 +39,20 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Allow the example environment template
+!.env.example
+
+# Extra Next.js build folder
+/.next - Copy/
+# Local tester archives and temporary files
+*.zip
+/journal-page-part-8.txt
+/journal-page-part-9.txt
+/tester readme.txt
+
+# Local tester archives and temporary files
+*.zip
+/journal-page-part-8.txt
+/journal-page-part-9.txt
+/tester readme.txt

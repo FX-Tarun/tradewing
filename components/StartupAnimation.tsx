@@ -1,312 +1,525 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
 
-const candles = [
-  { x: 55, open: 145, close: 118, high: 105, low: 158 },
-  { x: 82, open: 120, close: 138, high: 112, low: 151 },
-  { x: 109, open: 138, close: 102, high: 91, low: 148 },
-  { x: 136, open: 103, close: 117, high: 94, low: 130 },
-  { x: 163, open: 117, close: 82, high: 70, low: 125 },
-  { x: 190, open: 82, close: 96, high: 73, low: 108 },
-  { x: 217, open: 96, close: 62, high: 52, low: 101 },
-  { x: 244, open: 62, close: 74, high: 55, low: 84 },
-  { x: 271, open: 74, close: 47, high: 38, low: 79 },
-  { x: 298, open: 47, close: 58, high: 34, low: 67 },
-  { x: 325, open: 58, close: 31, high: 23, low: 64 },
-];
-
-export default function StartupAnimation() {
+export default function StartupAnimation({
+  onComplete,
+}: {
+  onComplete?: () => void;
+}) {
   const [visible, setVisible] = useState(true);
-  const [exiting, setExiting] = useState(false);
+  const onCompleteRef = useRef(onComplete);
+
+useEffect(() => {
+  onCompleteRef.current = onComplete;
+}, [onComplete]);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const atmosphereRef = useRef<HTMLDivElement | null>(null);
+  const hudRef = useRef<HTMLDivElement | null>(null);
+  const logoRef = useRef<HTMLDivElement | null>(null);
+  const sweepRef = useRef<HTMLDivElement | null>(null);
+  const sweepBandRef = useRef<HTMLDivElement | null>(null);
+  const marketTextRef = useRef<HTMLDivElement | null>(null);
+  const brandTextRef = useRef<HTMLDivElement | null>(null);
+  const accentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    /*
-     * MARKET IGNITION
-     *
-     * 0ms    → startup appears
-     * 250ms  → chart begins
-     * 300ms  → candles begin revealing
-     * 900ms  → trend line begins
-     * 1500ms → logo appears
-     * 1750ms → exit begins
-     * 2300ms → startup removed
-     *
-     * Audio is intentionally NOT handled here.
-     * AppShell controls the audio independently.
-     */
+    if (!visible || !stageRef.current) return;
 
-    const exitTimer = window.setTimeout(() => {
-      setExiting(true);
-    }, 1750);
+    const ctx = gsap.context(() => {
+      const stage = stageRef.current;
+      const atmosphere = atmosphereRef.current;
+      const hud = hudRef.current;
+      const logo = logoRef.current;
+      const sweep = sweepRef.current;
+      const sweepBand = sweepBandRef.current;
 
-    const removeTimer = window.setTimeout(() => {
-      setVisible(false);
-    }, 2300);
+      if (!stage || !atmosphere || !hud || !logo) return;
+
+      const rings = gsap.utils.toArray<HTMLElement>(
+        ".hud-ring",
+        hud
+      );
+
+      const arcs = gsap.utils.toArray<HTMLElement>(
+        ".hud-arc",
+        hud
+      );
+
+      const particles = gsap.utils.toArray<HTMLElement>(
+        ".hud-particle",
+        hud
+      );
+
+      const ticks = hud.querySelector(".hud-ticks");
+      const core = hud.querySelector(".hud-core");
+
+      gsap.set(stage, {
+        opacity: 1,
+      });
+
+      gsap.set(atmosphere, {
+        opacity: 0,
+        scale: 0.65,
+      });
+
+      gsap.set(hud, {
+        opacity: 1,
+      });
+
+      gsap.set(rings, {
+        opacity: 0,
+        scale: 0.65,
+        rotation: -35,
+      });
+
+      gsap.set(arcs, {
+        opacity: 0,
+        rotation: -90,
+      });
+
+      gsap.set(ticks, {
+        opacity: 0,
+        rotation: -20,
+      });
+
+      /* SYMMETRICAL PARTICLE ALIGNMENT */
+
+      gsap.set(particles, {
+        opacity: 0,
+        scale: 0,
+        xPercent: -50,
+        yPercent: -50,
+      });
+
+      gsap.set(core, {
+        opacity: 0,
+        scale: 0.5,
+      });
+
+      /* CINEMATIC LOGO INITIAL STATE */
+
+      gsap.set(logo, {
+        opacity: 0,
+        scale: 0.97,
+        transformOrigin: "50% 50%",
+        filter: "drop-shadow(0 0 0px rgba(21,159,255,0))",
+      });
+
+      /* METALLIC SWEEP INITIAL STATE */
+
+      if (sweep && sweepBand) {
+        gsap.set(sweep, {
+          opacity: 1,
+        });
+
+        gsap.set(sweepBand, {
+          xPercent: -160,
+          opacity: 0,
+        });
+      }
+
+      gsap.set(
+        [
+          marketTextRef.current,
+          brandTextRef.current,
+          accentRef.current,
+        ],
+        {
+          opacity: 0,
+          y: 12,
+        }
+      );
+
+      const timeline = gsap.timeline({
+        defaults: {
+          ease: "power3.out",
+        },
+        onComplete: () => {
+  setVisible(false);
+  onCompleteRef.current?.();
+},
+      });
+
+      /* ATMOSPHERIC ENERGY FIELD */
+
+      timeline.to(
+        atmosphere,
+        {
+          opacity: 1,
+          scale: 1,
+          duration: 1.15,
+          ease: "power2.out",
+        },
+        0
+      );
+
+      /* CENTRAL ENERGY CORE */
+
+      timeline.to(
+        core,
+        {
+          opacity: 0.8,
+          scale: 1,
+          duration: 1.1,
+          ease: "power2.out",
+        },
+        0.25
+      );
+
+      /* CONCENTRIC HUD RINGS */
+
+      timeline.to(
+        rings,
+        {
+          opacity: (index) =>
+            [0.42, 0.52, 0.34, 0.42][index % 4],
+          scale: 1,
+          rotation: 0,
+          duration: 1.1,
+          stagger: 0.1,
+          ease: "power3.out",
+        },
+        0.25
+      );
+
+      /* SEGMENTED ROTATING ARCS */
+
+      timeline.to(
+        arcs,
+        {
+          opacity: (index) =>
+            index % 2 === 0 ? 0.7 : 0.42,
+          rotation: (index) =>
+            index % 2 === 0 ? 95 : -105,
+          duration: 1.2,
+          stagger: 0.08,
+          ease: "power2.out",
+        },
+        0.65
+      );
+
+      /* FINE RADIAL MARKINGS */
+
+      timeline.to(
+        ticks,
+        {
+          opacity: 0.60,
+          rotation: 0,
+          duration: 1,
+        },
+        0.75
+      );
+
+      /* SYMMETRICAL PARTICLE REVEAL */
+
+      timeline.to(
+        particles,
+        {
+          opacity: 0.8,
+          scale: 1,
+          duration: 0.55,
+          stagger: {
+            each: 0.075,
+            from: "center",
+          },
+          ease: "back.out(1.8)",
+        },
+        1
+      );
+
+      /* CINEMATIC LOGO EMERGENCE */
+
+      timeline.to(
+        logo,
+        {
+          opacity: 1,
+          scale: 1,
+          filter:
+            "drop-shadow(0 0 19px rgba(21,159,255,0.34))",
+          duration: 0.9,
+          ease: "power3.out",
+        },
+        1.05
+      );
+
+      /* SIMULTANEOUS METALLIC LIGHT SWEEP */
+
+      if (sweep && sweepBand) {
+        timeline.to(
+          sweepBand,
+          {
+            xPercent: 460,
+            opacity: 0.95,
+            duration: 0.85,
+            ease: "power2.inOut",
+          },
+          1.10
+        );
+
+        timeline.to(
+          sweepBand,
+          {
+            opacity: 0,
+            duration: 0.16,
+            ease: "power2.out",
+          },
+          1.82
+        );
+      }
+
+      /* FINAL LOGO ILLUMINATION SETTLING */
+
+      timeline.to(
+        logo,
+        {
+          filter:
+            "drop-shadow(0 0 12px rgba(21,159,255,0.24))",
+          duration: 0.35,
+          ease: "sine.out",
+        },
+        1.95
+      );
+
+      /* MARKET IGNITION */
+
+      timeline.to(
+        marketTextRef.current,
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.48,
+          ease: "power3.out",
+        },
+        2.05
+      );
+
+      /* TRADEWING WORDMARK */
+
+      timeline.to(
+        brandTextRef.current,
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.5,
+          ease: "power3.out",
+        },
+        2.35
+      );
+
+      timeline.to(
+        accentRef.current,
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.45,
+          ease: "power2.out",
+        },
+        2.55
+      );
+
+      /* CONTINUOUS HUD MOVEMENT */
+
+      gsap.to(rings[0], {
+        rotation: 360,
+        duration: 24,
+        repeat: -1,
+        ease: "none",
+      });
+
+      gsap.to(rings[1], {
+        rotation: -360,
+        duration: 32,
+        repeat: -1,
+        ease: "none",
+      });
+
+      gsap.to(arcs[0], {
+        rotation: "+=360",
+        duration: 12,
+        repeat: -1,
+        ease: "none",
+      });
+
+      gsap.to(arcs[1], {
+        rotation: "-=360",
+        duration: 18,
+        repeat: -1,
+        ease: "none",
+      });
+
+      gsap.to(core, {
+        opacity: 0.55,
+        scale: 1.08,
+        duration: 2,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      });
+
+      gsap.to(atmosphere, {
+        scale: 1.07,
+        opacity: 0.85,
+        duration: 3,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      });
+
+      /* SMOOTH TRANSITION TO DASHBOARD */
+
+      timeline.to(
+        stage,
+        {
+          opacity: 0,
+          duration: 0.58,
+          ease: "power2.inOut",
+        },
+        3.35
+      );
+    }, stageRef);
 
     return () => {
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(removeTimer);
+      ctx.revert();
     };
-  }, []);
+  }, [visible]);
 
-  if (!visible) {
-    return null;
-  }
+  if (!visible) return null;
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden bg-[#05080C] transition-opacity duration-500 ${
-        exiting ? "opacity-0" : "opacity-100"
-      }`}
+      ref={stageRef}
+      className="startup-stage"
       aria-hidden="true"
     >
-      {/* =========================================================
-          ATMOSPHERIC BACKGROUND
-      ========================================================= */}
+      <div className="startup-content">
 
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-1/2 h-[520px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#087BCB] opacity-[0.045] blur-[120px]" />
+        {/* ATMOSPHERIC BACKGROUND */}
 
         <div
-          className={`absolute left-1/2 top-1/2 h-[420px] w-[620px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#159FFF]/10 transition-all duration-[1600ms] ${
-            exiting ? "scale-[1.12] opacity-0" : "scale-100 opacity-100"
-          }`}
+          ref={atmosphereRef}
+          className="startup-atmosphere"
         />
-      </div>
 
-      {/* =========================================================
-          MAIN MARKET IGNITION DISPLAY
-      ========================================================= */}
-
-      <div
-        className={`relative h-[250px] w-[480px] transition-all duration-700 ease-out ${
-          exiting
-            ? "scale-[1.08] opacity-0"
-            : "scale-100 opacity-100"
-        }`}
-      >
-        {/* =======================================================
-            TERMINAL GRID
-        ======================================================= */}
+        {/* FUTURISTIC HUD SYSTEM */}
 
         <div
-          className={`pointer-events-none absolute inset-x-0 top-0 h-[210px] transition-opacity duration-700 ${
-            exiting ? "opacity-0" : "opacity-100"
-          }`}
+          ref={hudRef}
+          className="startup-hud"
         >
-          {/* Horizontal grid */}
-          <div className="absolute left-0 right-0 top-[20%] border-t border-[#1B5D86]/20" />
-          <div className="absolute left-0 right-0 top-[40%] border-t border-[#1B5D86]/20" />
-          <div className="absolute left-0 right-0 top-[60%] border-t border-[#1B5D86]/20" />
-          <div className="absolute left-0 right-0 top-[80%] border-t border-[#1B5D86]/20" />
+          <div className="hud-core" />
 
-          {/* Vertical grid */}
-          <div className="absolute bottom-0 left-[10%] top-0 border-l border-[#1B5D86]/20" />
-          <div className="absolute bottom-0 left-[30%] top-0 border-l border-[#1B5D86]/20" />
-          <div className="absolute bottom-0 left-[50%] top-0 border-l border-[#1B5D86]/20" />
-          <div className="absolute bottom-0 left-[70%] top-0 border-l border-[#1B5D86]/20" />
-          <div className="absolute bottom-0 left-[90%] top-0 border-l border-[#1B5D86]/20" />
+          <div className="hud-ring hud-ring-outer" />
+          <div className="hud-ring hud-ring-middle" />
+          <div className="hud-ring hud-ring-inner" />
+          <div className="hud-ring hud-ring-fine" />
 
-          {/* Moving scan line */}
+          <div className="hud-ticks" />
+
+          <div className="hud-arc hud-arc-one" />
+          <div className="hud-arc hud-arc-two" />
+          <div className="hud-arc hud-arc-three" />
+
+          {/* EIGHT EQUALLY SPACED PARTICLES */}
+
           <div
-            className="absolute bottom-0 top-0 w-px bg-gradient-to-b from-transparent via-[#159FFF]/40 to-transparent animate-[marketScan_1400ms_ease-in-out_200ms_forwards]"
-            style={{ left: "0%" }}
+            className="hud-particle"
+            style={{ left: "50%", top: "4%" }}
           />
+
+          <div
+            className="hud-particle"
+            style={{ left: "82.5%", top: "17.5%" }}
+          />
+
+          <div
+            className="hud-particle"
+            style={{ left: "96%", top: "50%" }}
+          />
+
+          <div
+            className="hud-particle"
+            style={{ left: "82.5%", top: "82.5%" }}
+          />
+
+          <div
+            className="hud-particle"
+            style={{ left: "50%", top: "96%" }}
+          />
+
+          <div
+            className="hud-particle"
+            style={{ left: "17.5%", top: "82.5%" }}
+          />
+
+          <div
+            className="hud-particle"
+            style={{ left: "4%", top: "50%" }}
+          />
+
+          <div
+            className="hud-particle"
+            style={{ left: "17.5%", top: "17.5%" }}
+          />
+
+          <div className="hud-scan-line" />
         </div>
 
-        {/* =======================================================
-            CHART
-        ======================================================= */}
+        {/* ORIGINAL TRADEWING LOGO */}
 
-        <svg
-          viewBox="0 0 380 180"
-          className="absolute left-1/2 top-0 h-[210px] w-[440px] -translate-x-1/2 overflow-visible"
-        >
-          <defs>
-            {/* Main blue glow */}
-            <filter id="marketGlow">
-              <feGaussianBlur
-                stdDeviation="2.5"
-                result="blur"
-              />
+        <div className="startup-logo-wrap">
+          <div
+            ref={logoRef}
+            className="startup-logo"
+          >
+            <Image
+              src="/vector-logo.png"
+              alt="TradeWing Logo"
+              width={1536}
+              height={1024}
+              quality={100}
+              priority
+              sizes="(max-width: 640px) 84vw, 520px"
+              className="startup-logo-image"
+            />
 
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-
-            {/* Stronger pulse glow */}
-            <filter id="pulseGlow">
-              <feGaussianBlur
-                stdDeviation="4"
-                result="blur"
-              />
-
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-
-            {/* Chart fade */}
-            <linearGradient
-              id="chartFade"
-              x1="0"
-              y1="0"
-              x2="1"
-              y2="0"
+            <div
+              ref={sweepRef}
+              className="startup-logo-sweep"
             >
-              <stop
-                offset="0%"
-                stopColor="#159FFF"
-                stopOpacity="0.1"
+              <div
+                ref={sweepBandRef}
+                className="startup-logo-sweep-band"
               />
-
-              <stop
-                offset="50%"
-                stopColor="#159FFF"
-                stopOpacity="0.7"
-              />
-
-              <stop
-                offset="100%"
-                stopColor="#159FFF"
-                stopOpacity="1"
-              />
-            </linearGradient>
-          </defs>
-
-          {/* =====================================================
-              CANDLESTICKS
-          ===================================================== */}
-
-          <g filter="url(#marketGlow)">
-            {candles.map((candle, index) => {
-              const bullish = candle.close < candle.open;
-
-              const bodyTop = Math.min(
-                candle.open,
-                candle.close
-              );
-
-              const bodyHeight = Math.max(
-                Math.abs(candle.open - candle.close),
-                5
-              );
-
-              return (
-                <g
-                  key={candle.x}
-                  className="animate-[candleReveal_600ms_cubic-bezier(0.16,1,0.3,1)_forwards]"
-                  style={{
-                    opacity: 0,
-                    animationDelay: `${300 + index * 58}ms`,
-                    transformOrigin: `${candle.x}px ${candle.close}px`,
-                  }}
-                >
-                  {/* Wick */}
-                  <line
-                    x1={candle.x}
-                    y1={candle.high}
-                    x2={candle.x}
-                    y2={candle.low}
-                    stroke="#159FFF"
-                    strokeWidth="1.5"
-                  />
-
-                  {/* Body */}
-                  <rect
-                    x={candle.x - 6}
-                    y={bodyTop}
-                    width="12"
-                    height={bodyHeight}
-                    rx="1.5"
-                    fill={
-                      bullish
-                        ? "#159FFF"
-                        : "#0A5C91"
-                    }
-                    stroke="#159FFF"
-                    strokeWidth="1"
-                  />
-                </g>
-              );
-            })}
-          </g>
-
-          {/* =====================================================
-              TREND LINE
-          ===================================================== */}
-
-          <path
-            d="M35 153 C90 140, 125 125, 165 116 S245 84, 345 28"
-            fill="none"
-            stroke="url(#chartFade)"
-            strokeWidth="1.5"
-            strokeDasharray="420"
-            strokeDashoffset="420"
-            className="animate-[trendReveal_850ms_ease-out_900ms_forwards]"
-          />
-
-          {/* =====================================================
-              TREND PULSE
-          ===================================================== */}
-
-          <circle
-            cx="345"
-            cy="28"
-            r="3"
-            fill="#159FFF"
-            filter="url(#pulseGlow)"
-            className="animate-[signalPulse_700ms_ease-out_1450ms_forwards]"
-            style={{
-              opacity: 0,
-            }}
-          />
-
-          <circle
-            cx="345"
-            cy="28"
-            r="7"
-            fill="none"
-            stroke="#159FFF"
-            strokeWidth="1"
-            className="animate-[signalRing_700ms_ease-out_1450ms_forwards]"
-            style={{
-              opacity: 0,
-            }}
-          />
-        </svg>
-
-        {/* =======================================================
-            MARKET STATUS
-        ======================================================= */}
-
-        <div
-          className={`absolute left-1/2 top-[218px] -translate-x-1/2 whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.28em] text-[#5680A2] transition-all duration-500 ${
-            exiting
-              ? "translate-y-[-5px] opacity-0"
-              : "translate-y-0 opacity-100"
-          }`}
-        >
-          MARKET IGNITION
+            </div>
+          </div>
         </div>
 
-        {/* =======================================================
-            TRADEWING WORDMARK
-        ======================================================= */}
+        {/* INTRO TYPOGRAPHY */}
 
-        <div
-          className={`absolute left-1/2 top-[245px] -translate-x-1/2 whitespace-nowrap text-[19px] font-extrabold tracking-[0.18em] text-zinc-100 transition-all duration-700 ease-out ${
-            exiting
-              ? "translate-y-[-8px] scale-[0.96] opacity-0"
-              : "translate-y-0 scale-100 opacity-100"
-          }`}
-        >
-          TRADE
-          <span className="text-[#159FFF]">WING</span>
+        <div className="startup-text">
+          <div
+            ref={marketTextRef}
+            className="startup-text-market"
+          >
+            MARKET IGNITION
+          </div>
+
+          <div
+            ref={brandTextRef}
+            className="startup-text-brand"
+          >
+            TRADE<span className="startup-wordmark-accent">WING</span>
+          </div>
+
+          <div
+            ref={accentRef}
+            className="startup-text-accent"
+          />
         </div>
       </div>
     </div>

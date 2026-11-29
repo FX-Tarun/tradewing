@@ -1,4 +1,9 @@
+
 @import "tailwindcss";
+
+/* =========================================
+   GLOBAL THEME
+========================================= */
 
 :root {
   --background: #0b0d10;
@@ -30,9 +35,10 @@ body {
     sans-serif;
 }
 
-/* Slim, quiet scrollbars for the sidebar and main content panes,
-   consistent with the dark terminal aesthetic — no default light
-   scrollbar chrome breaking the theme. */
+/* =========================================
+   SCROLLBARS
+========================================= */
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -50,40 +56,10 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #24333f;
 }
-@keyframes candleReveal {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scaleY(0.15);
-  }
 
-  55% {
-    opacity: 1;
-    transform: translateY(-2px) scaleY(1.05);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scaleY(1);
-  }
-}
-
-@keyframes trendReveal {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-\[candleReveal_650ms_cubic-bezier\(0\.16\2c 1\2c 0\.3\2c 1\)_forwards\],
-  .animate-\[trendReveal_1100ms_ease-out_300ms_forwards\] {
-    animation: none !important;
-    opacity: 1 !important;
-  }
-}
-/* =========================================================
-   TradeWing Page Transitions
-   Subtle terminal-style route animation.
-   ========================================================= */
+/* =========================================
+   TRADEWING PAGE TRANSITIONS
+========================================= */
 
 .page-transition-wrapper {
   width: 100%;
@@ -110,64 +86,530 @@ body {
   pointer-events: none;
 }
 
-/* Respect users who prefer reduced motion */
+/* =========================================
+   TRADEWING STARTUP INTRO
+   MARKET IGNITION — FUTURISTIC HUD
+========================================= */
+
+.startup-stage {
+  --logo-width: min(84vw, 560px, 58vh);
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse at 50% 43%,
+      rgba(8, 35, 59, 0.28) 0%,
+      rgba(3, 10, 18, 0.18) 38%,
+      transparent 72%
+    ),
+    #03070d;
+  opacity: 1;
+}
+
+.startup-content {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* =========================================
+   ATMOSPHERIC ENERGY FIELD
+========================================= */
+
+.startup-atmosphere {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: min(82vw, 760px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+
+  background:
+    radial-gradient(
+      circle,
+      rgba(21, 159, 255, 0.13) 0%,
+      rgba(8, 123, 203, 0.09) 23%,
+      rgba(8, 90, 155, 0.045) 45%,
+      transparent 70%
+    );
+
+  filter: blur(25px);
+  will-change: transform, opacity;
+}
+
+.startup-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle,
+    transparent 40%,
+    rgba(21, 159, 255, 0.055) 62%,
+    transparent 75%
+  );
+
+  filter: blur(15px);
+}
+
+.startup-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 24%;
+  border-radius: 50%;
+
+  border: 1px solid rgba(21, 159, 255, 0.07);
+
+  box-shadow:
+    0 0 35px rgba(21, 159, 255, 0.06),
+    inset 0 0 35px rgba(21, 159, 255, 0.04);
+}
+
+/* =========================================
+   CENTRAL HUD SYSTEM
+========================================= */
+
+.startup-hud {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: min(78vw, 680px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+  opacity: 1;
+}
+
+/* Central energy core */
+
+.hud-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52%;
+  height: 52%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+
+  background: radial-gradient(
+    circle,
+    rgba(21, 159, 255, 0.12) 0%,
+    rgba(21, 159, 255, 0.055) 36%,
+    rgba(8, 90, 155, 0.025) 58%,
+    transparent 74%
+  );
+
+  filter: blur(12px);
+  box-shadow:
+    0 0 50px rgba(21, 159, 255, 0.06),
+    inset 0 0 30px rgba(21, 159, 255, 0.035);
+}
+
+/* =========================================
+   CONCENTRIC HUD RINGS
+========================================= */
+
+.hud-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.hud-ring-outer {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(35, 165, 255, 0.23);
+
+  box-shadow:
+    0 0 20px rgba(21, 159, 255, 0.055),
+    inset 0 0 18px rgba(21, 159, 255, 0.035);
+}
+
+.hud-ring-middle {
+  width: 83%;
+  height: 83%;
+  border: 1px solid rgba(92, 183, 255, 0.24);
+
+  box-shadow:
+    0 0 18px rgba(21, 159, 255, 0.065);
+}
+
+.hud-ring-inner {
+  width: 65%;
+  height: 65%;
+  border: 1px solid rgba(35, 159, 255, 0.19);
+}
+
+.hud-ring-fine {
+  width: 54%;
+  height: 54%;
+  border: 1px dashed rgba(105, 190, 255, 0.19);
+}
+
+/* =========================================
+   RADIAL TECHNICAL MARKINGS
+========================================= */
+
+.hud-ticks {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  opacity: 0;
+
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(102, 190, 255, 0.38) 0deg 0.35deg,
+    transparent 0.35deg 5deg
+  );
+
+  -webkit-mask-image: radial-gradient(
+    circle,
+    transparent 0%,
+    transparent 76%,
+    #000 76.4%,
+    #000 77.3%,
+    transparent 77.7%
+  );
+
+  mask-image: radial-gradient(
+    circle,
+    transparent 0%,
+    transparent 76%,
+    #000 76.4%,
+    #000 77.3%,
+    transparent 77.7%
+  );
+}
+
+/* =========================================
+   SEGMENTED ROTATING ARCS
+========================================= */
+
+.hud-arc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.hud-arc-one {
+  width: 93%;
+  height: 93%;
+
+  border-top-color: rgba(21, 159, 255, 0.72);
+  border-right-color: rgba(21, 159, 255, 0.16);
+
+  filter: drop-shadow(
+    0 0 5px rgba(21, 159, 255, 0.24)
+  );
+}
+
+.hud-arc-two {
+  width: 73%;
+  height: 73%;
+
+  border-bottom-color: rgba(104, 190, 255, 0.56);
+  border-left-color: rgba(104, 190, 255, 0.16);
+}
+
+.hud-arc-three {
+  width: 59%;
+  height: 59%;
+
+  border-top-color: rgba(21, 159, 255, 0.42);
+  border-left-color: rgba(21, 159, 255, 0.12);
+}
+
+/* =========================================
+   ORBITING LIGHT PARTICLES
+========================================= */
+
+.hud-particle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  opacity: 0;
+
+  background: #79caff;
+
+  box-shadow:
+    0 0 7px rgba(21, 159, 255, 0.8),
+    0 0 16px rgba(21, 159, 255, 0.36);
+
+  will-change: transform, opacity;
+}
+
+.hud-particle-one {
+  margin-left: -50%;
+  margin-top: -1px;
+}
+
+.hud-particle-two {
+  margin-left: 49%;
+  margin-top: -25%;
+}
+
+.hud-particle-three {
+  margin-left: 25%;
+  margin-top: 49%;
+}
+
+.hud-particle-four {
+  margin-left: -34%;
+  margin-top: 36%;
+}
+
+.hud-particle-five {
+  margin-left: 5%;
+  margin-top: -41%;
+  width: 3px;
+  height: 3px;
+}
+
+.hud-particle-six {
+  margin-left: -45%;
+  margin-top: -32%;
+  width: 3px;
+  height: 3px;
+}
+
+/* =========================================
+   SUBTLE SCAN LINE
+========================================= */
+
+.hud-scan-line {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 78%;
+  height: 1px;
+  transform: translate(-50%, -50%);
+
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(21, 159, 255, 0.11),
+    transparent
+  );
+
+  box-shadow: 0 0 8px rgba(21, 159, 255, 0.08);
+  opacity: 0.5;
+}
+
+/* =========================================
+   TRADEWING LOGO
+========================================= */
+
+.startup-logo-wrap {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  z-index: 3;
+  width: var(--logo-width);
+  transform: translate(-50%, -50%);
+}
+
+.startup-logo {
+  position: relative;
+  width: 100%;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+
+  filter:
+    drop-shadow(0 0 8px rgba(21, 159, 255, 0.15));
+}
+
+.startup-logo-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  mix-blend-mode: normal;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* =========================================
+   CINEMATIC METALLIC LIGHT SWEEP
+========================================= */
+
+.startup-logo-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+
+  -webkit-mask-image: url("/vector-logo.png");
+  mask-image: url("/vector-logo.png");
+
+  mask-mode: alpha;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  -webkit-mask-position: center;
+  mask-position: center;
+
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.startup-logo-sweep-band {
+  position: absolute;
+  top: -12%;
+  bottom: -12%;
+  left: 0;
+  width: 22%;
+
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(120, 190, 255, 0.24) 22%,
+    rgba(185, 222, 255, 0.68) 42%,
+    rgba(245, 252, 255, 0.98) 50%,
+    rgba(185, 222, 255, 0.68) 58%,
+    rgba(120, 190, 255, 0.24) 78%,
+    transparent 100%
+  );
+
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform: skewX(-16deg);
+  filter: blur(0.35px);
+  will-change: transform, opacity;
+}
+
+/* =========================================
+   MARKET IGNITION TYPOGRAPHY
+========================================= */
+
+.startup-text {
+  position: absolute;
+  left: 50%;
+  top: 74%;
+  z-index: 4;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.startup-text-market {
+  color: #79bdeb;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.38em;
+  opacity: 0;
+}
+
+.startup-text-brand {
+  margin-top: 14px;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  opacity: 0;
+}
+
+.startup-wordmark-accent {
+  color: #159fff;
+}
+
+.startup-text-accent {
+  width: 100px;
+  height: 1px;
+  margin-top: 16px;
+  opacity: 0;
+
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(21, 159, 255, 0.7),
+    transparent
+  );
+
+  box-shadow: 0 0 8px rgba(21, 159, 255, 0.2);
+}
+
+/* =========================================
+   MOBILE RESPONSIVENESS
+========================================= */
+
+@media (max-width: 640px) {
+  .startup-stage {
+    --logo-width: min(84vw, 420px, 54vh);
+  }
+
+  .startup-hud {
+    width: min(88vw, 500px);
+  }
+
+  .startup-atmosphere {
+    width: min(100vw, 560px);
+  }
+
+  .startup-text {
+    top: 75%;
+  }
+
+  .startup-text-market {
+    font-size: 9px;
+    letter-spacing: 0.3em;
+  }
+
+  .startup-text-brand {
+    font-size: 19px;
+  }
+
+  .hud-particle {
+    width: 3px;
+    height: 3px;
+  }
+}
+
+/* =========================================
+   REDUCED MOTION ACCESSIBILITY
+========================================= */
+
 @media (prefers-reduced-motion: reduce) {
   .page-transition-wrapper {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
   }
-}
-@keyframes marketScan {
-  0% {
-    left: 0%;
-    opacity: 0;
-  }
 
-  15% {
-    opacity: 1;
-  }
-
-  85% {
-    opacity: 1;
-  }
-
-  100% {
-    left: 100%;
-    opacity: 0;
-  }
-}
-
-@keyframes signalPulse {
-  0% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-
-  35% {
-    opacity: 1;
-    transform: scale(1.2);
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(1.8);
-  }
-}
-
-@keyframes signalRing {
-  0% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-
-  30% {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(2.2);
-  }
+  /*
+    The startup intro intentionally uses its
+    coordinated GSAP sequence, including when
+    reduced motion is enabled in the browser.
+  */
 }

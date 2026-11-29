@@ -17,6 +17,7 @@ import {
   loadTemplateDataUrl,
   svgToPngBlob,
 } from "@/lib/tradeSummary";
+
 import {
   Plus,
   Search,
@@ -38,18 +39,14 @@ import {
 
 /* =============================================================== */
 /* JOURNAL PERSISTENCE                                             */
-/*                                                                  */
-/* This is the ACTUAL saved-journal storage. Previously "Save       */
-/* Journal" only triggered a visual pulse and never wrote anywhere  */
-/* — the "Saved Journal" button just scrolled to a table of         */
-/* hard-coded demo rows (TW-1042 etc). Neither of those was real    */
-/* data. This key/read/write pair is the real mechanism: every      */
-/* click of Save Journal appends one frozen record here, and the    */
-/* "Saved Journal" table now renders directly from this storage —   */
-/* the demo rows are gone entirely.                                 */
 /* =============================================================== */
 
 const JOURNAL_STORAGE_KEY = "tradewing.journalEntries";
+
+const LEGACY_JOURNAL_KEYS = [
+  "tradewing.savedJournalEntries",
+  "tradewing-journal-entries",
+];
 
 type UploadSlotState = { name: string; url: string } | null;
 
@@ -110,12 +107,70 @@ function readSavedJournals(): SavedJournalEntry[] {
   if (typeof window === "undefined") return [];
 
   try {
-    const raw = window.localStorage.getItem(JOURNAL_STORAGE_KEY);
-    if (!raw) return [];
+    const entriesById = new Map<string, SavedJournalEntry>();
 
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SavedJournalEntry[]) : [];
-  } catch {
+    // Recover legacy entries first.
+    for (const key of LEGACY_JOURNAL_KEYS) {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+
+      const parsed: unknown = JSON.parse(raw);
+
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (
+            item &&
+            typeof item === "object" &&
+            "id" in item &&
+            typeof item.id === "string"
+          ) {
+            entriesById.set(
+              item.id,
+              item as SavedJournalEntry
+            );
+          }
+        }
+      }
+    }
+
+    // Canonical entries take precedence over legacy copies.
+    const raw = window.localStorage.getItem(JOURNAL_STORAGE_KEY);
+
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (
+            item &&
+            typeof item === "object" &&
+            "id" in item &&
+            typeof item.id === "string"
+          ) {
+            entriesById.set(
+              item.id,
+              item as SavedJournalEntry
+            );
+          }
+        }
+      }
+    }
+
+    const entries = Array.from(entriesById.values()).sort(
+      (a, b) =>
+        new Date(b.savedAt).getTime() -
+        new Date(a.savedAt).getTime()
+    );
+
+    // Migrate recovered entries to the canonical key.
+    window.localStorage.setItem(
+      JOURNAL_STORAGE_KEY,
+      JSON.stringify(entries)
+    );
+
+    return entries;
+  } catch (error) {
+    console.error("Failed to read saved journal entries:", error);
     return [];
   }
 }
@@ -124,16 +179,16 @@ function writeSavedJournals(entries: SavedJournalEntry[]) {
   if (typeof window === "undefined") return;
 
   try {
-    if (entries.length === 0) {
-      window.localStorage.removeItem(JOURNAL_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(
-        JOURNAL_STORAGE_KEY,
-        JSON.stringify(entries)
-      );
-    }
-  } catch {
-    // Never crash the Journal UI because storage failed.
+    window.localStorage.setItem(
+      JOURNAL_STORAGE_KEY,
+      JSON.stringify(entries)
+    );
+
+    // Notify other TradeWing components, including the Dashboard.
+    window.dispatchEvent(new Event("tradewing:journal-updated"));
+  } catch (error) {
+    console.error("Failed to save journal entries:", error);
+    throw error;
   }
 }
 
@@ -160,7 +215,7 @@ const Card = ({
 );
 
 /* =============================================================== */
-/* DEMO DATA — analytics placeholders only. NOT trade-log data.    */
+/* ANALYTICS TYPES + REAL-DATA OPTIONS                              */
 /* =============================================================== */
 
 type Kpi = {
@@ -171,89 +226,20 @@ type Kpi = {
   tone: "blue" | "green" | "amber";
 };
 
-const KPIS: Kpi[] = [
-  {
-    label: "Total Trades",
-    value: "128",
-    meta: "+6 this month",
-    icon: <Activity size={15} />,
-    tone: "blue",
-  },
-  {
-    label: "Win Rate",
-    value: "61%",
-    meta: "78W · 50L",
-    icon: <Target size={15} />,
-    tone: "green",
-  },
-  {
-    label: "Average R",
-    value: "1.6R",
-    meta: "per closed trade",
-    icon: <TrendingUp size={15} />,
-    tone: "blue",
-  },
-  {
-    label: "Net R",
-    value: "+42.8R",
-    meta: "trailing 90 days",
-    icon: <Gauge size={15} />,
-    tone: "green",
-  },
-  {
-    label: "Expectancy",
-    value: "+0.34R",
-    meta: "per trade taken",
-    icon: <TrendingUp size={15} />,
-    tone: "blue",
-  },
-  {
-    label: "Discipline Score",
-    value: "84%",
-    meta: "rules respected",
-    icon: <Shield size={15} />,
-    tone: "amber",
-  },
-];
-
-const EQUITY_CURVE = [
-  0, 1.2, 0.6, 2.1, 3.4, 2.8, 4.6, 6.1, 5.3, 7.4, 9.0, 8.1, 10.6, 12.4, 11.8,
-  14.2, 16.0, 15.1, 17.8, 19.6, 18.4, 21.0, 23.2, 22.0, 25.4, 27.8, 26.6,
-  29.9, 32.4, 30.8, 33.6, 36.1, 34.9, 37.8, 40.2, 38.6, 42.8,
-];
-
-const PAIR_PERFORMANCE = [
-  { label: "XAUUSD", trades: 41, winRate: 66, netR: "+18.4R" },
-  { label: "EURUSD", trades: 33, winRate: 58, netR: "+9.1R" },
-  { label: "GBPUSD", trades: 27, winRate: 55, netR: "+6.6R" },
-  { label: "USDJPY", trades: 18, winRate: 61, netR: "+5.2R" },
-  { label: "AUDUSD", trades: 9, winRate: 44, netR: "+3.5R" },
-];
-
-const SETUP_PERFORMANCE = [
-  { label: "Break & Retest", trades: 39, winRate: 64, netR: "+15.9R" },
-  { label: "AOI Rejection", trades: 35, winRate: 60, netR: "+11.3R" },
-  { label: "Head & Shoulders", trades: 22, winRate: 55, netR: "+7.0R" },
-  { label: "EMA Reclaim", trades: 19, winRate: 58, netR: "+5.4R" },
-  { label: "SOS Continuation", trades: 13, winRate: 62, netR: "+3.2R" },
-];
-
-const EXECUTION_METRICS = [
-  { label: "Entry Quality", value: 82 },
-  { label: "Patience", value: 74 },
-  { label: "Rule Adherence", value: 88 },
-  { label: "Management", value: 69 },
+const SETUP_OPTIONS = [
+  "Break & Retest",
+  "AOI Rejection",
+  "Head & Shoulders",
+  "EMA Reclaim",
+  "SOS Continuation",
+  "Other",
 ];
 
 const FILTER_GROUPS: { label: string; options: string[] }[] = [
-  { label: "Pair", options: ["EURUSD", "GBPUSD", "XAUUSD", "USDJPY"] },
   { label: "Direction", options: ["Long", "Short"] },
-  {
-    label: "Setup",
-    options: ["Break & Retest", "AOI Rejection", "Head & Shoulders"],
-  },
+  { label: "Setup", options: [] },
   { label: "Session", options: ["London", "New York", "Asia"] },
-  { label: "Result", options: ["Win", "Loss", "Breakeven"] },
+  { label: "Result", options: ["WIN", "LOSS", "BE"] },
 ];
 
 const EMOTIONAL_STATES = [
@@ -268,15 +254,23 @@ const EMOTIONAL_STATES = [
 ];
 
 const INITIAL_VALIDITY: ValidityItem[] = [
-  { label: "Setup followed system", checked: true },
-  { label: "Checklist completed", checked: true },
-  { label: "Risk respected", checked: true },
+  { label: "Setup followed system", checked: false },
+  { label: "Checklist completed", checked: false },
+  { label: "Risk respected", checked: false },
   { label: "Planned entry respected", checked: false },
   { label: "Entered too early", checked: false },
   { label: "Moved stop loss", checked: false },
   { label: "Interfered with trade", checked: false },
   { label: "Overmanaged trade", checked: false },
 ];
+
+function formatNumber(value: number, decimals = 2): string {
+  return Number.isFinite(value) ? value.toFixed(decimals) : "0.00";
+}
+
+function formatPercent(value: number): string {
+  return `${formatNumber(value, 1)}%`;
+}
 
 /* =============================================================== */
 /* SMALL SHARED UI PIECES                                          */
@@ -401,8 +395,9 @@ function EquityCurve({ data }: { data: number[] }) {
   const min = Math.min(...data, 0);
   const range = max - min || 1;
 
-  const points = data.map((value, index) => {
-    const x = (index / (data.length - 1)) * width;
+  const safeData = data.length === 1 ? [0, data[0]] : data;
+  const points = safeData.map((value, index) => {
+    const x = (index / Math.max(1, safeData.length - 1)) * width;
     const y = height - ((value - min) / range) * (height - 16) - 8;
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
@@ -831,7 +826,7 @@ function PairSearchInput({
             <div className="px-3 py-3 text-[11px] font-semibold leading-relaxed text-[#4E718D]">
               {query
                 ? `No saved checklist found for ${query}. You can still type this pair.`
-                : "Type a pair such as GBPJPY, USDCAD, AUDNZD or XAUUSD."}
+                : "Type a forex pair such as GBPJPY, USDCAD or AUDNZD."}
             </div>
           )}
         </div>
@@ -845,18 +840,19 @@ function PairSearchInput({
 /* =============================================================== */
 
 export default function JournalPage() {
-  /* ---- filters (visual only) ------------------------------------ */
+  /* ---- working trade-log filters -------------------------------- */
   const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [minR, setMinR] = useState("");
+  const [maxR, setMaxR] = useState("");
 
   const toggleFilter = (value: string) => {
     setActiveFilters((prev) => {
       const next = new Set(prev);
-      if (next.has(value)) {
-        next.delete(value);
-      } else {
-        next.add(value);
-      }
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
       return next;
     });
   };
@@ -868,28 +864,110 @@ export default function JournalPage() {
     setSavedJournals(readSavedJournals());
   }, []);
 
+  const pairOptions = useMemo(
+    () => Array.from(new Set(savedJournals.map((entry) => entry.pair).filter(Boolean))).sort(),
+    [savedJournals]
+  );
+  const setupOptions = useMemo(
+    () => Array.from(new Set(savedJournals.map((entry) => entry.setupType).filter(Boolean))).sort(),
+    [savedJournals]
+  );
+
   const filteredSavedJournals = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return savedJournals;
+    return savedJournals.filter((entry) => {
+      const haystack = [entry.pair, entry.setupType, entry.session, entry.direction, entry.result, entry.exitReason, entry.whyTaken, entry.whatHappened, entry.whatLearned, entry.whatCorrect].join(" ").toLowerCase();
+      if (query && !haystack.includes(query)) return false;
+      if (pairOptions.some((pair) => activeFilters.has(pair)) && !activeFilters.has(entry.pair)) return false;
+      if (["Long", "Short"].some((v) => activeFilters.has(v)) && !activeFilters.has(entry.direction)) return false;
+      if (setupOptions.some((v) => activeFilters.has(v)) && !activeFilters.has(entry.setupType)) return false;
+      if (["London", "New York", "Asia"].some((v) => activeFilters.has(v)) && !activeFilters.has(entry.session)) return false;
+      if (["WIN", "LOSS", "BE"].some((v) => activeFilters.has(v)) && !activeFilters.has(entry.result)) return false;
+      if (fromDate && (entry.date || "") < fromDate) return false;
+      if (toDate && (entry.date || "") > toDate) return false;
+      const r = Number.parseFloat(entry.rMultiple);
+      if (minR !== "" && (!Number.isFinite(r) || r < Number(minR))) return false;
+      if (maxR !== "" && (!Number.isFinite(r) || r > Number(maxR))) return false;
+      return true;
+    });
+  }, [savedJournals, search, activeFilters, pairOptions, setupOptions, fromDate, toDate, minR, maxR]);
 
-    return savedJournals.filter(
-      (entry) =>
-        entry.pair.toLowerCase().includes(query) ||
-        entry.setupType.toLowerCase().includes(query) ||
-        entry.session.toLowerCase().includes(query) ||
-        entry.direction.toLowerCase().includes(query) ||
-        entry.result.toLowerCase().includes(query)
-    );
-  }, [savedJournals, search]);
+  const clearFilters = () => {
+    setActiveFilters(new Set());
+    setSearch("");
+    setFromDate("");
+    setToDate("");
+    setMinR("");
+    setMaxR("");
+  };
 
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(
     null
   );
 
+  const deleteJournalEntry = (id: string) => {
+    const entry = savedJournals.find((item) => item.id === id);
+    if (!entry) return;
+    if (!window.confirm(`Delete journal entry for ${entry.pair || "this trade"}? This cannot be undone.`)) return;
+    const next = savedJournals.filter((item) => item.id !== id);
+    writeSavedJournals(next);
+    setSavedJournals(next);
+    setSelectedJournalId((current) => current === id ? null : current);
+  };
+
   const selectedJournal = useMemo(
     () => savedJournals.find((entry) => entry.id === selectedJournalId) ?? null,
     [savedJournals, selectedJournalId]
   );
+
+  const closedTrades = savedJournals.filter((entry) => ["WIN", "LOSS", "BE"].includes(entry.result));
+  const wins = closedTrades.filter((entry) => entry.result === "WIN").length;
+  const losses = closedTrades.filter((entry) => entry.result === "LOSS").length;
+  const netR = closedTrades.reduce((sum, entry) => sum + (Number.parseFloat(entry.rMultiple) || 0), 0);
+  const averageR = closedTrades.length ? netR / closedTrades.length : 0;
+  const winRate = closedTrades.length ? (wins / closedTrades.length) * 100 : 0;
+  const expectancy = closedTrades.length ? netR / closedTrades.length : 0;
+  const disciplineRatings = savedJournals.flatMap((entry) => [entry.ruleAdherence, ...entry.validity.map((item) => item.checked ? 1 : 0)]);
+  const disciplineScore = disciplineRatings.length ? (disciplineRatings.reduce((sum, value) => sum + value, 0) / (disciplineRatings.length * 5)) * 100 : 0;
+  const kpis: Kpi[] = [
+    { label: "Total Trades", value: String(savedJournals.length), meta: `${closedTrades.length} closed`, icon: <Activity size={15} />, tone: "blue" },
+    { label: "Win Rate", value: formatPercent(winRate), meta: `${wins}W · ${losses}L`, icon: <Target size={15} />, tone: "green" },
+    { label: "Average R", value: `${averageR >= 0 ? "+" : ""}${formatNumber(averageR)}R`, meta: "per closed trade", icon: <TrendingUp size={15} />, tone: "blue" },
+    { label: "Net R", value: `${netR >= 0 ? "+" : ""}${formatNumber(netR)}R`, meta: "all saved closed trades", icon: <Gauge size={15} />, tone: netR >= 0 ? "green" : "amber" },
+    { label: "Expectancy", value: `${expectancy >= 0 ? "+" : ""}${formatNumber(expectancy)}R`, meta: "per closed trade", icon: <TrendingUp size={15} />, tone: "blue" },
+    { label: "Discipline Score", value: formatPercent(Math.max(0, Math.min(100, disciplineScore))), meta: "based on recorded checks", icon: <Shield size={15} />, tone: "amber" },
+  ];
+  const equityCurve = useMemo(() => {
+    let running = 0;
+    return [...closedTrades].sort((a, b) => (a.date || a.savedAt).localeCompare(b.date || b.savedAt)).map((entry) => {
+      running += Number.parseFloat(entry.rMultiple) || 0;
+      return running;
+    });
+  }, [closedTrades]);
+  const summarizeBy = (key: "pair" | "setupType"): { label: string; trades: number; winRate: number; netR: string }[] => {
+    const groups = new Map<string, SavedJournalEntry[]>();
+    for (const entry of closedTrades) {
+      const label = (entry[key] || "Unspecified").trim();
+      groups.set(label, [...(groups.get(label) || []), entry]);
+    }
+    return Array.from(groups.entries()).map(([label, entries]) => {
+      const groupWins = entries.filter((entry) => entry.result === "WIN").length;
+      const groupR = entries.reduce((sum, entry) => sum + (Number.parseFloat(entry.rMultiple) || 0), 0);
+      return { label, trades: entries.length, winRate: entries.length ? (groupWins / entries.length) * 100 : 0, netR: `${groupR >= 0 ? "+" : ""}${formatNumber(groupR)}R` };
+    }).sort((a, b) => b.trades - a.trades).slice(0, 6);
+  };
+  const pairPerformance = summarizeBy("pair");
+  const setupPerformance = summarizeBy("setupType");
+  const averageRating = (key: "entryQuality" | "patience" | "ruleAdherence" | "management") => {
+    const values = savedJournals.map((entry) => Number(entry[key])).filter((value) => Number.isFinite(value) && value > 0);
+    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 20) : 0;
+  };
+  const executionMetrics = [
+    { label: "Entry Quality", value: averageRating("entryQuality") },
+    { label: "Patience", value: averageRating("patience") },
+    { label: "Rule Adherence", value: averageRating("ruleAdherence") },
+    { label: "Management", value: averageRating("management") },
+  ];
 
   /* ---- new entry workspace anchor -------------------------------- */
   const entryRef = useRef<HTMLDivElement | null>(null);
@@ -1310,7 +1388,7 @@ export default function JournalPage() {
         ========================================================= */}
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {KPIS.map((kpi) => (
+          {kpis.map((kpi) => (
             <KpiCard key={kpi.label} kpi={kpi} />
           ))}
         </div>
@@ -1324,13 +1402,13 @@ export default function JournalPage() {
             eyebrow="Performance Analytics"
             title="Equity & R Curve"
             right={
-              <span className="text-[11px] font-bold text-[#19D5A2]">
-                +42.8R trailing 90 days
+              <span className={`text-[11px] font-bold ${netR >= 0 ? "text-[#19D5A2]" : "text-[#FF5968]"}`}>
+                {netR >= 0 ? "+" : ""}{formatNumber(netR)}R cumulative
               </span>
             }
           />
           <Card className="px-5 py-5">
-            <EquityCurve data={EQUITY_CURVE} />
+            {equityCurve.length > 0 ? <EquityCurve data={[0, ...equityCurve]} /> : <div className="flex h-[160px] items-center justify-center text-[12px] font-semibold text-[#4E718D]">Closed-trade R history will appear here after you save results.</div>}
           </Card>
         </div>
 
@@ -1340,7 +1418,7 @@ export default function JournalPage() {
               Performance by Pair
             </div>
             <div className="flex flex-col gap-4">
-              {PAIR_PERFORMANCE.map((p) => (
+              {pairPerformance.map((p) => (
                 <BarRow
                   key={p.label}
                   label={p.label}
@@ -1357,7 +1435,7 @@ export default function JournalPage() {
               Performance by Setup
             </div>
             <div className="flex flex-col gap-4">
-              {SETUP_PERFORMANCE.map((s) => (
+              {setupPerformance.map((s) => (
                 <BarRow
                   key={s.label}
                   label={s.label}
@@ -1374,7 +1452,7 @@ export default function JournalPage() {
               Execution / Discipline
             </div>
             <div className="flex flex-col gap-4">
-              {EXECUTION_METRICS.map((m) => (
+              {executionMetrics.map((m) => (
                 <ExecutionBar key={m.label} label={m.label} value={m.value} />
               ))}
             </div>
@@ -1409,22 +1487,23 @@ export default function JournalPage() {
             }
           />
 
-          <div className="mb-4 flex flex-col gap-3">
-            {FILTER_GROUPS.map((group) => (
-              <div key={group.label} className="flex flex-wrap items-center gap-2">
-                <span className="w-20 shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-[#4E718D]">
-                  {group.label}
-                </span>
-                {group.options.map((opt) => (
-                  <FilterPill
-                    key={opt}
-                    label={opt}
-                    active={activeFilters.has(opt)}
-                    onClick={() => toggleFilter(opt)}
-                  />
-                ))}
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#17304A] bg-[#08111B] p-3">
+            <div className="flex flex-col gap-2 md:flex-row">
+              <div className="relative flex-1">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#4E718D]" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search pair, setup, notes, session or result..." className="w-full rounded-lg border border-[#17304A] bg-[#0A1420] py-2 pl-9 pr-3 text-[12px] text-zinc-100 outline-none focus:border-[#1BA8FF]" />
               </div>
-            ))}
+              <button type="button" onClick={clearFilters} className="rounded-lg border border-[#17304A] px-3 py-2 text-[11px] font-bold text-[#8EA2B8] hover:text-zinc-100">Clear filters</button>
+            </div>
+            {pairOptions.length > 0 && <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-[10px] font-bold uppercase tracking-[0.12em] text-[#4E718D]">Pair</span>{pairOptions.map((opt) => <FilterPill key={opt} label={opt} active={activeFilters.has(opt)} onClick={() => toggleFilter(opt)} />)}</div>}
+            {FILTER_GROUPS.map((group) => <div key={group.label} className="flex flex-wrap items-center gap-2"><span className="w-20 text-[10px] font-bold uppercase tracking-[0.12em] text-[#4E718D]">{group.label}</span>{(group.label === "Setup" ? setupOptions : group.options).map((opt) => <FilterPill key={opt} label={opt} active={activeFilters.has(opt)} onClick={() => toggleFilter(opt)} />)}</div>)}
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+              <label className="text-[10px] font-bold uppercase tracking-wide text-[#4E718D]">From date<input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="mt-1 w-full rounded-lg border border-[#17304A] bg-[#0A1420] px-2 py-2 text-[11px] text-zinc-100" /></label>
+              <label className="text-[10px] font-bold uppercase tracking-wide text-[#4E718D]">To date<input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="mt-1 w-full rounded-lg border border-[#17304A] bg-[#0A1420] px-2 py-2 text-[11px] text-zinc-100" /></label>
+              <label className="text-[10px] font-bold uppercase tracking-wide text-[#4E718D]">Min R<input type="number" step="0.1" value={minR} onChange={(e) => setMinR(e.target.value)} placeholder="e.g. -1" className="mt-1 w-full rounded-lg border border-[#17304A] bg-[#0A1420] px-2 py-2 text-[11px] text-zinc-100" /></label>
+              <label className="text-[10px] font-bold uppercase tracking-wide text-[#4E718D]">Max R<input type="number" step="0.1" value={maxR} onChange={(e) => setMaxR(e.target.value)} placeholder="e.g. 3" className="mt-1 w-full rounded-lg border border-[#17304A] bg-[#0A1420] px-2 py-2 text-[11px] text-zinc-100" /></label>
+              <div className="flex items-end text-[11px] font-semibold text-[#6D86A0]">Showing {filteredSavedJournals.length} of {savedJournals.length}</div>
+            </div>
           </div>
 
           <Card className="overflow-hidden">
@@ -1457,6 +1536,7 @@ export default function JournalPage() {
                       <th className="px-4 py-3">R Multiple</th>
                       <th className="px-4 py-3">Checklist</th>
                       <th className="px-4 py-3">Summary</th>
+                      <th className="px-4 py-3">Delete</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1549,6 +1629,9 @@ export default function JournalPage() {
                               <Eye size={12} className="text-[#28D7F5]" />
                               View
                             </button>
+                          </td>
+                          <td className="px-4 py-3">
+                            <button type="button" title="Delete this journal entry" onClick={(e) => { e.stopPropagation(); deleteJournalEntry(entry.id); }} className="rounded-lg border border-[#FF5968]/30 bg-[#190D10] p-2 text-[#FF5968] hover:border-[#FF5968]/60 hover:bg-[#2B1417]"><Trash2 size={13} /></button>
                           </td>
                         </tr>
                       );
@@ -1644,7 +1727,7 @@ export default function JournalPage() {
                 <SelectInput
                   value={setupType}
                   onChange={setSetupType}
-                  options={SETUP_PERFORMANCE.map((s) => s.label)}
+                  options={SETUP_OPTIONS}
                 />
               </Field>
 
