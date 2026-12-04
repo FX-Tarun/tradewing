@@ -59,7 +59,9 @@ type SavedAOI = {
 
 type SavedMarketAnalysis = {
   pair: string;
+  trend: "Bullish" | "Bearish" | "Neutral" | null;
   areas: SavedAOI[];
+  updatedAt: number | null;
 };
 
 type AOIStatus = {
@@ -368,9 +370,22 @@ function readMarketAnalyses(): Record<string, SavedMarketAnalysis> {
         }
       );
 
+      const trend =
+        analysis.trend === "Bullish" ||
+        analysis.trend === "Bearish" ||
+        analysis.trend === "Neutral"
+          ? analysis.trend
+          : null;
+
       result[normalizePair(key)] = {
         pair: normalizePair(key),
+        trend,
         areas,
+        updatedAt:
+          typeof analysis.updatedAt === "number" &&
+          Number.isFinite(analysis.updatedAt)
+            ? analysis.updatedAt
+            : null,
       };
     }
 
@@ -675,66 +690,38 @@ function buildWatchlist(
   ];
 }
 
-function getLatestSnapshotForPair(
-  snapshots: ChecklistSnapshot[],
-  pair: string
-): ChecklistSnapshot | undefined {
-  let latest: ChecklistSnapshot | undefined;
-  let latestTime = -1;
-
-  for (const snapshot of snapshots) {
-    if (normalizePair(snapshot.pair) !== pair) continue;
-
-    const time = new Date(snapshot.createdAt).getTime() || 0;
-
-    if (time > latestTime) {
-      latest = snapshot;
-      latestTime = time;
-    }
-  }
-
-  return latest;
-}
-
 type MarketInsightData = {
-  trend: "Bullish" | "Bearish" | "—";
+  trend: "Bullish" | "Bearish" | "Neutral" | "—";
   trendType: WatchlistPair["type"] | null;
   explanation: string;
 };
 
 function getMarketInsight(
   pair: string | null,
-  snapshot: ChecklistSnapshot | undefined
+  analysis: SavedMarketAnalysis | undefined
 ): MarketInsightData {
   if (!pair) {
     return {
       trend: "—",
       trendType: null,
       explanation:
-        "Select up to 3 pairs from your Watchlist as Weekly Focus to see Market Insight for each.",
+        "Select a pair from Weekly Focus to view its saved market analysis.",
     };
   }
 
-  if (!snapshot) {
+  if (!analysis?.trend) {
     return {
       trend: "—",
       trendType: null,
       explanation:
-        "Mark HH + HL or LH + LL on the Terminal chart to monitor market shifts.",
+        "No saved trend for this pair. Open New Trade, select its trend, and save the analysis.",
     };
   }
 
-  const bias = getBiasFromSnapshot(snapshot);
-
-  const direction =
-    bias === "Bullish" || bias === "Bearish" ? bias : "—";
-
   return {
-    trend: direction,
-    trendType:
-      direction === "—" ? null : getBiasType(direction),
-    explanation:
-      "Mark HH + HL or LH + LL on the Terminal chart to monitor market shifts.",
+    trend: analysis.trend,
+    trendType: getBiasType(analysis.trend),
+    explanation: `Trend saved from New Trade Analysis for ${pair}.`,
   };
 }
 
@@ -890,6 +877,8 @@ export default function Dashboard() {
   const [marketAnalyses, setMarketAnalyses] = useState<
     Record<string, SavedMarketAnalysis>
   >({});
+  const [marketAnalysisVersion, setMarketAnalysisVersion] =
+    useState(0);
 
   useEffect(() => {
     const updateClock = () => setCurrentTime(new Date());
@@ -1074,7 +1063,21 @@ export default function Dashboard() {
     [watchlistPairs]
   );
 
-  const requestedSymbolsKey = requestedSymbols.join(",");
+  // Fetch prices for saved New Trade pairs as well as Watchlist pairs.
+  // Keep this separate from requestedSymbols so saved pairs do not silently
+  // become Watchlist/Weekly Focus entries.
+  const priceSymbols = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...requestedSymbols,
+          ...Object.keys(marketAnalyses).map(normalizeChartSymbol),
+        ])
+      ).filter((pair) => /^[A-Z]{6}$/.test(pair)),
+    [requestedSymbols, marketAnalyses]
+  );
+
+  const priceSymbolsKey = priceSymbols.join(",");
 
   const updateWeeklyFocus = useCallback(
     (next: Partial<WeeklyFocusState>) => {
@@ -1234,6 +1237,7 @@ export default function Dashboard() {
   useEffect(() => {
     const refreshMarketAnalyses = () => {
       setMarketAnalyses(readMarketAnalyses());
+      setMarketAnalysisVersion((version) => version + 1);
     };
 
     refreshMarketAnalyses();
@@ -1279,13 +1283,10 @@ export default function Dashboard() {
       getMarketInsight(
         activeFocusPair,
         activeFocusPair
-          ? getLatestSnapshotForPair(
-              checklistSnapshots,
-              activeFocusPair
-            )
+          ? marketAnalyses[activeFocusPair]
           : undefined
       ),
-    [activeFocusPair, checklistSnapshots]
+    [activeFocusPair, marketAnalyses]
   );
 
   const activeMarketStructure = useMemo(
@@ -1307,13 +1308,19 @@ export default function Dashboard() {
       ? marketStructureResult
       : null;
 
+  // The manually saved New Trade direction is authoritative for Market Insight.
+  // Candle-based structure evaluation is only a fallback when no saved trend exists.
   const marketInsightTrend =
-    currentStructureResult?.trend ?? marketInsight.trend;
+    marketInsight.trend !== "—"
+      ? marketInsight.trend
+      : currentStructureResult?.trend ?? "—";
 
   const marketInsightTrendType: WatchlistPair["type"] | null =
-    currentStructureResult
-      ? getBiasType(currentStructureResult.trend)
-      : marketInsight.trendType;
+    marketInsight.trend !== "—"
+      ? marketInsight.trendType
+      : currentStructureResult
+        ? getBiasType(currentStructureResult.trend)
+        : null;
 
   const marketShiftMessage = !activeFocusPair
     ? marketInsight.explanation
@@ -1416,21 +1423,18 @@ export default function Dashboard() {
         );
 
         if (!response.ok) {
-          throw new Error(
-            `Candle API returned HTTP ${response.status}`
-          );
+          if (!cancelled) setMarketStructureResult(null);
+          return;
         }
 
         const payload: {
           values?: CandleApiValue[];
           message?: string;
-        } = await response.json();
+        } | null = await response.json().catch(() => null);
 
-        if (!Array.isArray(payload.values)) {
-          throw new Error(
-            payload.message ||
-              "Candle API returned no candle values."
-          );
+        if (!payload || !Array.isArray(payload.values)) {
+          if (!cancelled) setMarketStructureResult(null);
+          return;
         }
 
         const now = Date.now();
@@ -1471,16 +1475,13 @@ export default function Dashboard() {
           setMarketStructureResult(evaluated);
         }
       } catch (error) {
+        // Provider/network failures are non-fatal and should not trigger
+        // the Next.js development error overlay.
         if (
           !cancelled &&
           !(error instanceof Error &&
             error.name === "AbortError")
         ) {
-          console.error(
-            "Could not evaluate Terminal market structure:",
-            error
-          );
-
           setMarketStructureResult(null);
         }
       }
@@ -1514,7 +1515,7 @@ export default function Dashboard() {
 
     let controller: AbortController | undefined;
 
-    if (!requestedSymbolsKey) {
+    if (!priceSymbolsKey) {
       setLivePrices({});
       setPriceError(false);
 
@@ -1535,7 +1536,7 @@ export default function Dashboard() {
       try {
         const response = await fetch(
           `/api/market/prices?symbols=${encodeURIComponent(
-            requestedSymbolsKey
+            priceSymbolsKey
           )}`,
           {
             cache: "no-store",
@@ -1567,7 +1568,7 @@ export default function Dashboard() {
           const normalizedSymbol = normalizePair(symbol);
 
           if (
-            !requestedSymbols.includes(normalizedSymbol)
+            !priceSymbols.includes(normalizedSymbol)
           ) {
             continue;
           }
@@ -1601,7 +1602,7 @@ export default function Dashboard() {
         setLivePrices((previous) => {
           const next: Record<string, string> = {};
 
-          for (const symbol of requestedSymbols) {
+          for (const symbol of priceSymbols) {
             if (result[symbol] !== undefined) {
               next[symbol] = result[symbol];
             } else if (
@@ -1625,11 +1626,8 @@ export default function Dashboard() {
           return;
         }
 
-        console.error(
-          "Market price request failed:",
-          error
-        );
-
+        // The Watchlist already shows price availability in the UI.
+        // Keep transient provider failures from becoming dev-overlay errors.
         if (attempt < 2) {
           const delay = 1000 * Math.pow(2, attempt);
 
@@ -1653,7 +1651,11 @@ export default function Dashboard() {
 
       controller?.abort();
     };
-  }, [requestedSymbolsKey, requestedSymbols]);
+  }, [
+    priceSymbolsKey,
+    priceSymbols,
+    marketAnalysisVersion,
+  ]);
 
   const latestEntry = journalEntries.reduce<
     SavedJournalEntry | null

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 const STORAGE_KEY = "tradewing.marketAnalysis.v1";
+const ACTIVE_PAIR_STORAGE_KEY = "tradewing.marketAnalysis.activePair.v1";
 const MARKET_ANALYSIS_EVENT = "tradewing:market-analysis-updated";
 
 type TrendDirection = "Bullish" | "Bearish" | "Neutral";
@@ -100,16 +101,95 @@ function readSavedAnalyses(): Record<string, MarketAnalysis> {
     if (!raw) return {};
 
     const parsed: unknown = JSON.parse(raw);
-
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {};
     }
 
-    return parsed as Record<string, MarketAnalysis>;
+    const result: Record<string, MarketAnalysis> = {};
+
+    for (const [rawKey, rawValue] of Object.entries(parsed)) {
+      if (!rawValue || typeof rawValue !== "object") continue;
+
+      const item = rawValue as Record<string, unknown>;
+      const pair = normalizePair(
+        typeof item.pair === "string" ? item.pair : rawKey
+      );
+
+      if (!/^[A-Z]{6}$/.test(pair)) continue;
+
+      const trend: TrendDirection =
+        item.trend === "Bullish" ||
+        item.trend === "Bearish" ||
+        item.trend === "Neutral"
+          ? item.trend
+          : "Neutral";
+
+      const rawStructure =
+        item.structure && typeof item.structure === "object"
+          ? (item.structure as Record<string, unknown>)
+          : {};
+
+      const structure: MarketAnalysis["structure"] = {};
+      for (const key of ["hh", "hl", "lh", "ll"] as const) {
+        const value = Number(rawStructure[key]);
+        if (Number.isFinite(value) && value > 0) {
+          structure[key] = value;
+        }
+      }
+
+      const areas = Array.isArray(item.areas)
+        ? item.areas.flatMap((area, index) => {
+            if (!area || typeof area !== "object") return [];
+            const zone = area as Record<string, unknown>;
+            const upper = Number(zone.upper);
+            const lower = Number(zone.lower);
+
+            if (
+              !Number.isFinite(upper) ||
+              !Number.isFinite(lower) ||
+              upper <= lower
+            ) {
+              return [];
+            }
+
+            return [{
+              id:
+                typeof zone.id === "string"
+                  ? zone.id
+                  : `AOI-${index + 1}`,
+              upper,
+              lower,
+            }];
+          })
+        : [];
+
+      if (areas.length < 2) continue;
+
+      result[pair] = {
+        pair,
+        trend,
+        structure,
+        areas: areas.slice(0, 3),
+        updatedAt:
+          typeof item.updatedAt === "number" &&
+          Number.isFinite(item.updatedAt)
+            ? item.updatedAt
+            : 0,
+      };
+    }
+
+    return result;
   } catch (error) {
     console.error("[TradeWing] Could not read saved analyses:", error);
     return {};
   }
+}
+
+function getMostRecentlySavedPair(
+  analyses: Record<string, MarketAnalysis>
+): string | null {
+  return Object.values(analyses)
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.pair ?? null;
 }
 
 function MountainBackdrop() {
@@ -334,28 +414,69 @@ export default function TerminalPage() {
   const precision = decimalPlaces(normalizedPair);
   const currentSaved = savedAnalyses[normalizedPair];
 
-  const structureFields = useMemo(() => {
-    if (trend === "Bullish") {
-      return [
-        { key: "hh" as const, label: "Higher High (HH)" },
-        { key: "hl" as const, label: "Higher Low (HL)" },
-      ];
-    }
+  const savedPairs = useMemo(
+    () =>
+      Object.values(savedAnalyses).sort(
+        (a, b) => b.updatedAt - a.updatedAt
+      ),
+    [savedAnalyses]
+  );
 
-    if (trend === "Bearish") {
-      return [
-        { key: "lh" as const, label: "Lower High (LH)" },
-        { key: "ll" as const, label: "Lower Low (LL)" },
-      ];
-    }
-
-    return [];
-  }, [trend]);
+  const otherPairOptions = useMemo(
+    () => PAIR_OPTIONS.filter(
+      (option) => !savedAnalyses[option]
+    ),
+    [savedAnalyses]
+  );
 
   useEffect(() => {
-    setSavedAnalyses(readSavedAnalyses());
+    const saved = readSavedAnalyses();
+    setSavedAnalyses(saved);
+
+    let rememberedPair = "";
+    try {
+      rememberedPair = normalizePair(
+        window.localStorage.getItem(ACTIVE_PAIR_STORAGE_KEY) ?? ""
+      );
+    } catch {
+      rememberedPair = "";
+    }
+
+    const initialPair =
+      (rememberedPair && saved[rememberedPair] ? rememberedPair : "") ||
+      getMostRecentlySavedPair(saved) ||
+      "EURUSD";
+
+    setPair(initialPair);
     setLoaded(true);
+
+    const refreshSavedAnalyses = () => {
+      setSavedAnalyses(readSavedAnalyses());
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === STORAGE_KEY) {
+        refreshSavedAnalyses();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener(MARKET_ANALYSIS_EVENT, refreshSavedAnalyses);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(MARKET_ANALYSIS_EVENT, refreshSavedAnalyses);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      window.localStorage.setItem(ACTIVE_PAIR_STORAGE_KEY, normalizedPair);
+    } catch {
+      // Pair selection remains usable if browser storage is unavailable.
+    }
+  }, [loaded, normalizedPair]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -464,17 +585,17 @@ export default function TerminalPage() {
       return;
     }
 
+    // Trend selection is independent from the numeric structure fields.
+    // Save whichever structural prices are present without blocking a trend-only
+    // update or silently reclassifying LH/LL prices as HH/HL (or vice versa).
     const parsedStructure: MarketAnalysis["structure"] = {};
 
-    for (const field of structureFields) {
-      const value = parsePrice(structure[field.key]);
+    for (const key of ["hh", "hl", "lh", "ll"] as const) {
+      const value = parsePrice(structure[key]);
 
-      if (value === null) {
-        setMessage(`Enter the ${field.label} price before saving.`);
-        return;
+      if (value !== null) {
+        parsedStructure[key] = value;
       }
-
-      parsedStructure[field.key] = value;
     }
 
     const analysis: MarketAnalysis = {
@@ -489,7 +610,8 @@ export default function TerminalPage() {
       updatedAt: Date.now(),
     };
 
-    const next = { ...savedAnalyses, [normalizedPair]: analysis };
+    const latestSaved = readSavedAnalyses();
+    const next = { ...latestSaved, [normalizedPair]: analysis };
 
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -513,15 +635,21 @@ export default function TerminalPage() {
       return;
     }
 
-    const next = { ...savedAnalyses };
+    const next = { ...readSavedAnalyses() };
     delete next[normalizedPair];
 
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       setSavedAnalyses(next);
-      setTrend("Bullish");
-      setStructure(EMPTY_STRUCTURE);
-      setAreas(EMPTY_AREAS);
+
+      const fallbackPair = getMostRecentlySavedPair(next) || "EURUSD";
+      setPair(fallbackPair);
+
+      if (!next[fallbackPair]) {
+        setTrend("Bullish");
+        setStructure(EMPTY_STRUCTURE);
+        setAreas(EMPTY_AREAS);
+      }
 
       window.dispatchEvent(
         new CustomEvent(MARKET_ANALYSIS_EVENT, {
@@ -671,25 +799,37 @@ export default function TerminalPage() {
               </label>
 
               <div className="relative">
-                <input
+                <select
                   id="terminal-pair"
-                  list="tradewing-pair-options"
-                  value={pair}
-                  onChange={(event) => setPair(event.target.value.toUpperCase())}
-                  placeholder="EURUSD"
-                  className="h-11 w-full rounded-xl border border-[#28527B] bg-[#06162B] px-3 pr-9 text-[13px] font-extrabold tracking-wide text-white outline-none transition focus:border-[#25A9FF] focus:shadow-[0_0_0_3px_rgba(21,159,255,0.10)]"
-                />
+                  value={normalizedPair}
+                  onChange={(event) => {
+                    setPair(normalizePair(event.target.value));
+                    setMessage("");
+                  }}
+                  className="h-11 w-full appearance-none rounded-xl border border-[#28527B] bg-[#06162B] px-3 pr-10 text-[13px] font-extrabold tracking-wide text-white outline-none transition focus:border-[#25A9FF] focus:shadow-[0_0_0_3px_rgba(21,159,255,0.10)]"
+                >
+                  {savedPairs.length > 0 && (
+                    <optgroup label="Saved analyses">
+                      {savedPairs.map((analysis) => (
+                        <option key={analysis.pair} value={analysis.pair}>
+                          {analysis.pair} · {analysis.trend}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="All currency pairs">
+                    {otherPairOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
 
                 <ChevronDown
                   size={16}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8DB9E4]"
                 />
-
-                <datalist id="tradewing-pair-options">
-                  {PAIR_OPTIONS.map((item) => (
-                    <option key={item} value={item} />
-                  ))}
-                </datalist>
               </div>
             </div>
 
