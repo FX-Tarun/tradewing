@@ -1,71 +1,138 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
+  Crosshair,
+  Plus,
+  Save,
+  Target,
+  Trash2,
+} from "lucide-react";
 
 const STORAGE_KEY = "tradewing.marketAnalysis.v1";
 const MARKET_ANALYSIS_EVENT = "tradewing:market-analysis-updated";
 
 type TrendDirection = "Bullish" | "Bearish" | "Neutral";
-type StructuralPrices = {
-  hh?: number;
-  hl?: number;
-  lh?: number;
-  ll?: number;
+
+type StructuralDraft = {
+  hh: string;
+  hl: string;
+  lh: string;
+  ll: string;
 };
-type StructuralDraft = { hh: string; hl: string; lh: string; ll: string };
-type AreaOfInterest = {
-  id: string;
-  upper: number;
-  lower: number;
+
+type AreaDraft = {
+  upper: string;
+  lower: string;
+  paste: string;
 };
+
 type MarketAnalysis = {
   pair: string;
   trend: TrendDirection;
-  structure: StructuralPrices;
-  areas: AreaOfInterest[];
+  structure: {
+    hh?: number;
+    hl?: number;
+    lh?: number;
+    ll?: number;
+  };
+  areas: {
+    id: string;
+    upper: number;
+    lower: number;
+  }[];
   updatedAt: number;
 };
 
-type AreaDraft = { upper: string; lower: string; paste: string };
-
-const DEFAULT_PAIR = "EURUSD";
 const PAIR_OPTIONS = [
-  "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD",
-  "NZDUSD", "EURGBP", "EURJPY", "GBPJPY", "AUDJPY", "CADJPY",
+  "EURUSD", "GBPUSD", "USDJPY", "USDCHF",
+  "USDCAD", "AUDUSD", "NZDUSD", "EURGBP",
+  "EURJPY", "GBPJPY", "AUDJPY", "CADJPY",
 ];
 
-function normalizePair(value: string): string {
+const EMPTY_STRUCTURE: StructuralDraft = {
+  hh: "",
+  hl: "",
+  lh: "",
+  ll: "",
+};
+
+const EMPTY_AREAS: AreaDraft[] = [
+  { upper: "", lower: "", paste: "" },
+  { upper: "", lower: "", paste: "" },
+];
+
+function normalizePair(value: string) {
   return value.replace(/\s+/g, "").replace("/", "").toUpperCase();
 }
 
-function decimalPlaces(pair: string): number {
+function decimalPlaces(pair: string) {
   return pair.endsWith("JPY") ? 3 : 5;
 }
 
 function parsePrice(value: string): number | null {
-  const normalized = value.trim().replace(/,/g, "");
-  if (!normalized) return null;
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  const parsed = Number(value.trim().replace(/,/g, ""));
+
+  return value.trim() && Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : null;
 }
 
-function parsePriceRange(value: string): { upper: string; lower: string } | null {
+function parsePriceRange(value: string) {
   const matches = value.match(/\d+(?:\.\d+)?/g);
+
   if (!matches || matches.length !== 2) return null;
-  return { upper: matches[0], lower: matches[1] };
+
+  return {
+    upper: matches[0],
+    lower: matches[1],
+  };
 }
 
 function readSavedAnalyses(): Record<string, MarketAnalysis> {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
+
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+
     return parsed as Record<string, MarketAnalysis>;
   } catch (error) {
-    console.error("[TradeWing] Could not read saved market analysis:", error);
+    console.error("[TradeWing] Could not read saved analyses:", error);
     return {};
   }
+}
+
+function MountainBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    >
+      <div
+        className="absolute inset-0 bg-cover bg-center opacity-75"
+        style={{
+          backgroundImage: "url('/tradewing-mountains.png')",
+          backgroundPosition: "center 43%",
+        }}
+      />
+
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(3,10,21,0.88)_0%,rgba(3,12,25,0.65)_48%,rgba(3,10,21,0.52)_100%)]" />
+
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,10,20,0.15)_0%,rgba(3,12,24,0.35)_45%,#06101d_100%)]" />
+
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_15%,rgba(0,117,255,0.18),transparent_48%)]" />
+    </div>
+  );
 }
 
 function PriceInput({
@@ -73,135 +140,310 @@ function PriceInput({
   value,
   onChange,
   pair,
+  placeholder,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   pair: string;
+  placeholder?: string;
 }) {
   const precision = decimalPlaces(pair);
   const step = precision === 3 ? 0.001 : 0.00001;
+
   const adjust = (amount: number) => {
     const current = parsePrice(value);
     if (current === null) return;
+
     onChange((current + amount).toFixed(precision));
   };
 
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-xs font-medium text-[#8FA6BC]">{label}</span>
-      <div className="flex min-w-0 items-center rounded-lg border border-[#24394D] bg-[#07121D] focus-within:border-[#3986C8]">
+      <span className="mb-1 block text-[11px] font-semibold text-[#A9BED4]">
+        {label}
+      </span>
+
+      <div className="flex h-10 min-w-0 items-center rounded-lg border border-[#285078] bg-[#041326]/95 transition focus-within:border-[#24B8FF] focus-within:shadow-[0_0_0_3px_rgba(21,159,255,0.10),0_0_18px_rgba(21,159,255,0.10)]">
+        <span className="flex h-full w-9 shrink-0 items-center justify-center text-[#65B9F5]">
+          <Crosshair size={15} />
+        </span>
+
         <input
           type="text"
           inputMode="decimal"
           value={value}
-          onChange={(event) => onChange(event.target.value.replace(/[^0-9.]/g, ""))}
-          placeholder={precision === 3 ? "150.000" : "1.27500"}
-          className="w-full min-w-0 bg-transparent px-3 py-2.5 text-sm tabular-nums text-[#E5EEF8] outline-none placeholder:text-[#52677B]"
+          onChange={(event) =>
+            onChange(event.target.value.replace(/[^0-9.]/g, ""))
+          }
+          placeholder={placeholder || (precision === 3 ? "150.000" : "1.27500")}
+          className="h-full w-full min-w-0 bg-transparent pr-2 text-[12px] font-semibold tabular-nums text-white outline-none placeholder:text-[#617D9B]"
         />
-        <div className="flex shrink-0 border-l border-[#24394D]">
+
+        <div className="mr-1 flex h-7 shrink-0 items-center border-l border-[#24415F]">
           <button
             type="button"
-            onClick={() => adjust(-step)}
             aria-label={`Decrease ${label}`}
-            className="px-2 py-2 text-sm text-[#91A8BE] hover:bg-[#132538] hover:text-white"
-          >−</button>
+            onClick={() => adjust(-step)}
+            className="flex h-full w-7 items-center justify-center text-[#9CB8D4] transition hover:bg-[#12385B] hover:text-white"
+          >
+            −
+          </button>
+
           <button
             type="button"
-            onClick={() => adjust(step)}
             aria-label={`Increase ${label}`}
-            className="border-l border-[#24394D] px-2 py-2 text-sm text-[#91A8BE] hover:bg-[#132538] hover:text-white"
-          >+</button>
+            onClick={() => adjust(step)}
+            className="flex h-full w-7 items-center justify-center border-l border-[#24415F] text-[#9CB8D4] transition hover:bg-[#12385B] hover:text-white"
+          >
+            +
+          </button>
         </div>
       </div>
     </label>
   );
 }
 
+function TrendButton({
+  value,
+  selected,
+  onClick,
+}: {
+  value: TrendDirection;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const Icon =
+    value === "Bullish"
+      ? ArrowUpRight
+      : value === "Bearish"
+        ? ArrowDownRight
+        : Target;
+
+  const selectedStyle =
+    value === "Bullish"
+      ? "border-[#159FFF] bg-[linear-gradient(145deg,rgba(0,111,255,0.42),rgba(4,44,100,0.82))] text-white shadow-[0_0_22px_rgba(0,128,255,0.28)]"
+      : value === "Bearish"
+        ? "border-[#D45C70] bg-[linear-gradient(145deg,rgba(130,37,58,0.42),rgba(55,20,35,0.82))] text-[#FFD2D8] shadow-[0_0_18px_rgba(207,66,90,0.16)]"
+        : "border-[#5B9DCD] bg-[#17395C] text-white";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`flex h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border transition-all duration-200 ${
+        selected
+          ? selectedStyle
+          : "border-[#254566] bg-[#07182B]/90 text-[#9BB6D1] hover:border-[#4386BD] hover:bg-[#0C2541]"
+      }`}
+    >
+      <Icon size={23} strokeWidth={2.2} />
+      <span className="text-[11px] font-bold">{value}</span>
+    </button>
+  );
+}
+
+function StructuralCard({
+  title,
+  type,
+  fields,
+  structure,
+  pair,
+  onChange,
+  selected,
+}: {
+  title: string;
+  type: "bullish" | "bearish";
+  fields: { key: keyof StructuralDraft; label: string }[];
+  structure: StructuralDraft;
+  pair: string;
+  onChange: (key: keyof StructuralDraft, value: string) => void;
+  selected: boolean;
+}) {
+  const bullish = type === "bullish";
+
+  return (
+    <section
+      className={`min-w-0 overflow-hidden rounded-xl border ${
+        selected
+          ? bullish
+            ? "border-[#168B91]/70 bg-[#06313B]/60"
+            : "border-[#91485C]/75 bg-[#351A2A]/65"
+          : "border-[#244563] bg-[#061326]/85"
+      }`}
+    >
+      <div
+        className={`flex h-10 items-center gap-2.5 border-b px-3 ${
+          bullish
+            ? "border-[#147D83]/25 bg-[#0A4D4C]/30"
+            : "border-[#8A4055]/25 bg-[#672A3D]/30"
+        }`}
+      >
+        <span
+          className={`flex h-7 w-7 items-center justify-center rounded-full ${
+            bullish
+              ? "bg-[#0B8D76]/30 text-[#5AF0C1]"
+              : "bg-[#B63D59]/30 text-[#FF9BAB]"
+          }`}
+        >
+          {bullish ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}
+        </span>
+
+        <span
+          className={`text-[12px] font-bold ${
+            bullish ? "text-[#75EBC7]" : "text-[#FFA7B5]"
+          }`}
+        >
+          {title}
+        </span>
+
+        {selected && (
+          <span className="ml-auto rounded border border-white/10 bg-white/[0.07] px-2 py-0.5 text-[9px] font-bold uppercase text-white/80">
+            Active
+          </span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-2.5 p-3">
+        {fields.map((field) => (
+          <PriceInput
+            key={field.key}
+            label={field.label}
+            value={structure[field.key]}
+            onChange={(value) => onChange(field.key, value)}
+            pair={pair}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function TerminalPage() {
-  const [pair, setPair] = useState(DEFAULT_PAIR);
+  const [pair, setPair] = useState("EURUSD");
   const [trend, setTrend] = useState<TrendDirection>("Bullish");
-  const [structure, setStructure] = useState<StructuralDraft>({ hh: "", hl: "", lh: "", ll: "" });
-  const [areas, setAreas] = useState<AreaDraft[]>([
-    { upper: "", lower: "", paste: "" },
-    { upper: "", lower: "", paste: "" },
-  ]);
+  const [structure, setStructure] = useState<StructuralDraft>(EMPTY_STRUCTURE);
+  const [areas, setAreas] = useState<AreaDraft[]>(EMPTY_AREAS);
   const [savedAnalyses, setSavedAnalyses] = useState<Record<string, MarketAnalysis>>({});
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
+  const [pasteOpen, setPasteOpen] = useState<number | null>(null);
 
   const normalizedPair = normalizePair(pair);
   const precision = decimalPlaces(normalizedPair);
   const currentSaved = savedAnalyses[normalizedPair];
 
+  const structureFields = useMemo(() => {
+    if (trend === "Bullish") {
+      return [
+        { key: "hh" as const, label: "Higher High (HH)" },
+        { key: "hl" as const, label: "Higher Low (HL)" },
+      ];
+    }
+
+    if (trend === "Bearish") {
+      return [
+        { key: "lh" as const, label: "Lower High (LH)" },
+        { key: "ll" as const, label: "Lower Low (LL)" },
+      ];
+    }
+
+    return [];
+  }, [trend]);
+
   useEffect(() => {
-    const saved = readSavedAnalyses();
-    setSavedAnalyses(saved);
+    setSavedAnalyses(readSavedAnalyses());
     setLoaded(true);
   }, []);
 
   useEffect(() => {
     if (!loaded) return;
-    if (!currentSaved) {
+
+    const saved = savedAnalyses[normalizedPair];
+
+    setMessage("");
+    setPasteOpen(null);
+
+    if (!saved) {
       setTrend("Bullish");
-      setStructure({ hh: "", hl: "", lh: "", ll: "" });
-      setAreas([{ upper: "", lower: "", paste: "" }, { upper: "", lower: "", paste: "" }]);
+      setStructure(EMPTY_STRUCTURE);
+      setAreas(EMPTY_AREAS);
       return;
     }
-    setTrend(currentSaved.trend);
+
+    setTrend(saved.trend);
+
     setStructure({
-      hh: String(currentSaved.structure.hh ?? ""),
-      hl: String(currentSaved.structure.hl ?? ""),
-      lh: String(currentSaved.structure.lh ?? ""),
-      ll: String(currentSaved.structure.ll ?? ""),
+      hh: String(saved.structure.hh ?? ""),
+      hl: String(saved.structure.hl ?? ""),
+      lh: String(saved.structure.lh ?? ""),
+      ll: String(saved.structure.ll ?? ""),
     });
+
     setAreas([
-      { upper: String(currentSaved.areas[0]?.upper ?? ""), lower: String(currentSaved.areas[0]?.lower ?? ""), paste: "" },
-      { upper: String(currentSaved.areas[1]?.upper ?? ""), lower: String(currentSaved.areas[1]?.lower ?? ""), paste: "" },
-      { upper: String(currentSaved.areas[2]?.upper ?? ""), lower: String(currentSaved.areas[2]?.lower ?? ""), paste: "" },
-    ].slice(0, currentSaved.areas.length === 3 ? 3 : 2));
-  }, [normalizedPair, loaded]);
+      {
+        upper: String(saved.areas[0]?.upper ?? ""),
+        lower: String(saved.areas[0]?.lower ?? ""),
+        paste: "",
+      },
+      {
+        upper: String(saved.areas[1]?.upper ?? ""),
+        lower: String(saved.areas[1]?.lower ?? ""),
+        paste: "",
+      },
+      ...(saved.areas.length === 3
+        ? [{
+            upper: String(saved.areas[2]?.upper ?? ""),
+            lower: String(saved.areas[2]?.lower ?? ""),
+            paste: "",
+          }]
+        : []),
+    ]);
+  }, [normalizedPair, loaded, savedAnalyses]);
 
-  const structureFields = useMemo(() => {
-    if (trend === "Bullish") return [
-      { key: "hh" as const, label: "Higher High (HH)" },
-      { key: "hl" as const, label: "Higher Low (HL)" },
-    ];
-    if (trend === "Bearish") return [
-      { key: "lh" as const, label: "Lower High (LH)" },
-      { key: "ll" as const, label: "Lower Low (LL)" },
-    ];
-    return [];
-  }, [trend]);
-
-  const updateStructure = (key: keyof StructuralPrices, value: string) => {
+  const updateStructure = (key: keyof StructuralDraft, value: string) => {
     setStructure((current) => ({ ...current, [key]: value }));
   };
 
   const updateArea = (index: number, field: keyof AreaDraft, value: string) => {
-    setAreas((current) => current.map((area, i) => i === index ? { ...area, [field]: value } : area));
+    setAreas((current) =>
+      current.map((area, i) =>
+        i === index ? { ...area, [field]: value } : area
+      )
+    );
   };
 
   const applyPaste = (index: number) => {
     const parsed = parsePriceRange(areas[index]?.paste ?? "");
+
     if (!parsed) {
-      setMessage("Paste exactly two prices, for example: 1.27500 - 1.27000");
+      setMessage("Paste exactly two prices, for example: 1.27500 - 1.27000.");
       return;
     }
-    setAreas((current) => current.map((area, i) => i === index ? { ...area, ...parsed } : area));
+
+    setAreas((current) =>
+      current.map((area, i) => i === index ? { ...area, ...parsed } : area)
+    );
+
+    setPasteOpen(null);
     setMessage("");
   };
 
   const addThirdArea = () => {
-    if (areas.length < 3) setAreas((current) => [...current, { upper: "", lower: "", paste: "" }]);
+    if (areas.length < 3) {
+      setAreas((current) => [...current, { upper: "", lower: "", paste: "" }]);
+    }
   };
 
   const removeThirdArea = () => {
-    if (areas.length === 3) setAreas((current) => current.slice(0, 2));
+    if (areas.length === 3) {
+      setAreas((current) => current.slice(0, 2));
+    }
   };
 
   const saveAnalysis = () => {
-    if (!normalizedPair || normalizedPair.length !== 6) {
+    if (normalizedPair.length !== 6 || !/^[A-Z]{6}$/.test(normalizedPair)) {
       setMessage("Enter a valid six-letter forex pair, such as EURUSD.");
       return;
     }
@@ -216,18 +458,22 @@ export default function TerminalPage() {
       setMessage("Enter both upper and lower prices for every required AOI.");
       return;
     }
-    if (parsedAreas.some((area) => (area.upper as number) <= (area.lower as number))) {
+
+    if (parsedAreas.some((area) => area.upper! <= area.lower!)) {
       setMessage("Each AOI upper price must be greater than its lower price.");
       return;
     }
 
-    const parsedStructure: StructuralPrices = {};
+    const parsedStructure: MarketAnalysis["structure"] = {};
+
     for (const field of structureFields) {
-      const value = parsePrice(String(structure[field.key] ?? ""));
+      const value = parsePrice(structure[field.key]);
+
       if (value === null) {
         setMessage(`Enter the ${field.label} price before saving.`);
         return;
       }
+
       parsedStructure[field.key] = value;
     }
 
@@ -237,144 +483,394 @@ export default function TerminalPage() {
       structure: parsedStructure,
       areas: parsedAreas.map((area) => ({
         id: area.id,
-        upper: area.upper as number,
-        lower: area.lower as number,
+        upper: area.upper!,
+        lower: area.lower!,
       })),
       updatedAt: Date.now(),
     };
 
     const next = { ...savedAnalyses, [normalizedPair]: analysis };
+
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       setSavedAnalyses(next);
-      window.dispatchEvent(new CustomEvent(MARKET_ANALYSIS_EVENT, { detail: analysis }));
+
+      window.dispatchEvent(
+        new CustomEvent(MARKET_ANALYSIS_EVENT, { detail: analysis })
+      );
+
       setMessage(`${normalizedPair} analysis saved successfully.`);
     } catch (error) {
-      console.error("[TradeWing] Could not save market analysis:", error);
+      console.error("[TradeWing] Could not save analysis:", error);
       setMessage("Could not save analysis. Check browser storage settings.");
     }
   };
 
   const deleteAnalysis = () => {
-    if (!window.confirm(`Delete the saved analysis for ${normalizedPair}?`)) return;
+    if (!currentSaved) return;
+
+    if (!window.confirm(`Delete the saved analysis for ${normalizedPair}?`)) {
+      return;
+    }
+
     const next = { ...savedAnalyses };
     delete next[normalizedPair];
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setSavedAnalyses(next);
-    setTrend("Bullish");
-    setStructure({ hh: "", hl: "", lh: "", ll: "" });
-    setAreas([{ upper: "", lower: "", paste: "" }, { upper: "", lower: "", paste: "" }]);
-    window.dispatchEvent(new CustomEvent(MARKET_ANALYSIS_EVENT, { detail: { pair: normalizedPair, deleted: true } }));
-    setMessage(`${normalizedPair} analysis deleted.`);
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      setSavedAnalyses(next);
+      setTrend("Bullish");
+      setStructure(EMPTY_STRUCTURE);
+      setAreas(EMPTY_AREAS);
+
+      window.dispatchEvent(
+        new CustomEvent(MARKET_ANALYSIS_EVENT, {
+          detail: { pair: normalizedPair, deleted: true },
+        })
+      );
+
+      setMessage(`${normalizedPair} analysis deleted.`);
+    } catch (error) {
+      console.error("[TradeWing] Could not delete analysis:", error);
+      setMessage("Could not delete the saved analysis.");
+    }
   };
 
   const renderArea = (area: AreaDraft, index: number) => (
-    <section key={index} className="rounded-xl border border-[#1A344B] bg-[#0A1723] p-4">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-semibold text-[#E1EBF5]">Area of Interest {String(index + 1).padStart(2, "0")}</h3>
-          <p className="mt-1 text-[11px] text-[#718BA3]">Enter the zone boundaries from TradingView.</p>
+    <section
+      key={index}
+      className="min-w-0 rounded-xl border border-[#28577F] bg-[linear-gradient(145deg,rgba(8,34,63,0.91),rgba(5,19,37,0.96))] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition hover:border-[#3688C5]"
+    >
+      <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0878E7] text-[11px] font-extrabold text-white shadow-[0_0_14px_rgba(0,128,255,0.35)]">
+            {index + 1}
+          </span>
+          <h3 className="truncate text-[12px] font-bold text-[#E9F3FF]">
+            Area of Interest {String(index + 1).padStart(2, "0")}
+          </h3>
         </div>
-        {index === 2 && <button type="button" onClick={removeThirdArea} className="text-xs text-[#E58B91] hover:text-red-300">Remove</button>}
+
+        <button
+          type="button"
+          onClick={() => setPasteOpen((current) => current === index ? null : index)}
+          className="shrink-0 rounded-md border border-[#3474A6] bg-[#0A2542] px-2 py-1.5 text-[10px] font-bold text-[#9BD6FF] transition hover:border-[#35B7FF] hover:bg-[#10385D]"
+        >
+          Paste range
+        </button>
       </div>
 
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-        <input
-          value={area.paste}
-          onChange={(event) => updateArea(index, "paste", event.target.value)}
-          onPaste={(event) => {
-            const text = event.clipboardData.getData("text");
-            const parsed = parsePriceRange(text);
-            if (parsed) {
-              event.preventDefault();
-              setAreas((current) => current.map((item, i) => i === index ? { ...item, ...parsed, paste: text } : item));
-              setMessage("");
-            }
-          }}
-          placeholder="Paste range: 1.27500 - 1.27000"
-          className="min-w-0 flex-1 rounded-lg border border-[#24394D] bg-[#07121D] px-3 py-2.5 text-xs text-[#E5EEF8] outline-none placeholder:text-[#52677B] focus:border-[#3986C8]"
+      {pasteOpen === index && (
+        <div className="mb-3 flex min-w-0 gap-2">
+          <input
+            value={area.paste}
+            onChange={(event) => updateArea(index, "paste", event.target.value)}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData("text");
+              const parsed = parsePriceRange(pasted);
+
+              if (parsed) {
+                event.preventDefault();
+
+                setAreas((current) =>
+                  current.map((item, i) =>
+                    i === index ? { ...item, ...parsed, paste: pasted } : item
+                  )
+                );
+
+                setPasteOpen(null);
+                setMessage("");
+              }
+            }}
+            placeholder="1.27500 - 1.27000"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-[#28517A] bg-[#041326] px-3 text-[11px] text-white outline-none placeholder:text-[#6483A3] focus:border-[#24A9FF]"
+          />
+
+          <button
+            type="button"
+            onClick={() => applyPaste(index)}
+            className="shrink-0 rounded-lg border border-[#1B8EEB] bg-[#0B4E8A] px-3 text-[10px] font-bold text-white transition hover:bg-[#0D65B1]"
+          >
+            Apply
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-2.5">
+        <PriceInput
+          label="Upper price"
+          value={area.upper}
+          onChange={(value) => updateArea(index, "upper", value)}
+          pair={normalizedPair}
         />
-        <button type="button" onClick={() => applyPaste(index)} className="rounded-lg border border-[#285477] bg-[#102A40] px-4 py-2 text-xs font-semibold text-[#8CCBFF] transition hover:bg-[#163750]">Apply pasted prices</button>
+
+        <PriceInput
+          label="Lower price"
+          value={area.lower}
+          onChange={(value) => updateArea(index, "lower", value)}
+          pair={normalizedPair}
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <PriceInput label="Upper price" value={area.upper} onChange={(value) => updateArea(index, "upper", value)} pair={normalizedPair} />
-        <PriceInput label="Lower price" value={area.lower} onChange={(value) => updateArea(index, "lower", value)} pair={normalizedPair} />
-      </div>
-      <p className="mt-2 text-[10px] text-[#617A91]">Price precision for {normalizedPair || "this pair"}: {precision} decimal places.</p>
+      {index === 2 && (
+        <button
+          type="button"
+          onClick={removeThirdArea}
+          className="mt-2 text-[10px] font-bold text-[#FF9BA9] hover:text-white"
+        >
+          Remove third zone
+        </button>
+      )}
     </section>
   );
 
+  const isSuccessMessage =
+    message.toLowerCase().includes("success") ||
+    message.toLowerCase().includes("saved") ||
+    message.toLowerCase().includes("deleted");
+
   return (
-    <main className="min-h-[calc(100dvh-86px)] bg-[#060D15] px-4 py-6 text-[#DCE7F2] sm:px-6">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6">
-        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-[10px] font-semibold tracking-[0.22em] text-[#55B9FF]">TRADEWING / MARKET WORKSPACE</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#E8F0F8]">New Trade Analysis</h1>
-            <p className="mt-1 text-sm text-[#8297AC]">Record your external TradingView analysis and save it for Market Insight.</p>
+    <main className="relative isolate min-h-full overflow-hidden bg-[#06101D] px-3 py-3 text-[#EAF3FF] sm:px-4">
+      <MountainBackdrop />
+
+      <div className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-col gap-3">
+        {/* COMPACT PAGE HEADER */}
+        <header className="flex min-w-0 items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="h-10 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-[#48D8FF] to-[#0878FF] shadow-[0_0_18px_rgba(21,159,255,0.65)]" />
+
+            <div className="min-w-0">
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.22em] text-[#55B9FF]">
+                TradeWing / Market Workspace
+              </p>
+              <h1 className="text-[24px] font-bold tracking-[-0.035em] text-white sm:text-[27px]">
+                New Trade Analysis
+              </h1>
+              <p className="mt-0.5 text-[11px] text-[#A0B8D3]">
+                Record your external TradingView analysis and save it for Market Insight.
+              </p>
+            </div>
           </div>
-          <div className="w-full sm:w-[230px]">
-            <label className="mb-1.5 block text-xs font-medium text-[#8FA6BC]">Currency pair</label>
-            <input list="tradewing-pair-options" value={pair} onChange={(event) => setPair(event.target.value.toUpperCase())} placeholder="EURUSD" className="w-full rounded-lg border border-[#24394D] bg-[#0B1723] px-3 py-2.5 text-sm font-semibold tracking-wide text-white outline-none focus:border-[#3986C8]" />
-            <datalist id="tradewing-pair-options">{PAIR_OPTIONS.map((item) => <option key={item} value={item} />)}</datalist>
+
+          <div className="hidden shrink-0 items-center gap-2 rounded-xl border border-[#28618E] bg-[#06182D]/80 px-3 py-2 text-[10px] font-semibold text-[#9ACBEE] lg:flex">
+            <Crosshair size={14} className="text-[#45BFFF]" />
+            {precision} decimal places
           </div>
         </header>
 
-        <section className="rounded-2xl border border-[#17304A] bg-[#09111A] p-4 sm:p-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
+        {/* MAIN WORKSPACE */}
+        <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(235px,0.29fr)_minmax(0,0.71fr)]">
+          {/* LEFT: PAIR AND DIRECTION */}
+          <aside className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-[#1B4771] bg-[linear-gradient(155deg,rgba(5,23,44,0.94),rgba(4,17,33,0.96))] p-4 shadow-[0_14px_45px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.045)]">
             <div>
-              <h2 className="text-base font-semibold text-[#E4EDF7]">01 / Trend analysis</h2>
-              <p className="mt-1 text-xs text-[#718BA3]">Choose the overall direction and record its structural prices.</p>
+              <label
+                htmlFor="terminal-pair"
+                className="mb-2 block text-[12px] font-bold text-[#EAF3FF]"
+              >
+                Currency Pair
+              </label>
+
+              <div className="relative">
+                <input
+                  id="terminal-pair"
+                  list="tradewing-pair-options"
+                  value={pair}
+                  onChange={(event) => setPair(event.target.value.toUpperCase())}
+                  placeholder="EURUSD"
+                  className="h-11 w-full rounded-xl border border-[#28527B] bg-[#06162B] px-3 pr-9 text-[13px] font-extrabold tracking-wide text-white outline-none transition focus:border-[#25A9FF] focus:shadow-[0_0_0_3px_rgba(21,159,255,0.10)]"
+                />
+
+                <ChevronDown
+                  size={16}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8DB9E4]"
+                />
+
+                <datalist id="tradewing-pair-options">
+                  {PAIR_OPTIONS.map((item) => (
+                    <option key={item} value={item} />
+                  ))}
+                </datalist>
+              </div>
             </div>
-            {currentSaved && <span className="rounded-md border border-[#28563F] bg-[#10271D] px-2 py-1 text-[10px] font-medium text-[#79D5A5]">Saved analysis exists</span>}
-          </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {(["Bullish", "Bearish", "Neutral"] as TrendDirection[]).map((item) => {
-              const active = trend === item;
-              const activeClasses = item === "Bullish" ? "border-[#286B50] bg-[#10291F] text-[#7BD7A7]" : item === "Bearish" ? "border-[#744047] bg-[#2A171D] text-[#E99AA0]" : "border-[#496078] bg-[#182635] text-[#B9C9D9]";
-              return <button key={item} type="button" onClick={() => { setTrend(item); setStructure({ hh: "", hl: "", lh: "", ll: "" }); }} className={`rounded-lg border px-4 py-3 text-sm font-semibold transition ${active ? activeClasses : "border-[#20384E] bg-[#0A1723] text-[#8297AC] hover:border-[#35536D] hover:text-white"}`}>{item}</button>;
-            })}
-          </div>
-
-          {structureFields.length > 0 ? (
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {structureFields.map((field) => <PriceInput key={field.key} label={field.label} value={structure[field.key]} onChange={(value) => updateStructure(field.key, value)} pair={normalizedPair} />)}
-            </div>
-          ) : (
-            <p className="mt-4 rounded-lg border border-[#26394B] bg-[#0A1723] px-3 py-3 text-xs text-[#8297AC]">Neutral trend selected. No HH/HL or LH/LL structural prices are required.</p>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-[#17304A] bg-[#09111A] p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-[#E4EDF7]">02 / Areas of interest</h2>
-              <p className="mt-1 text-xs text-[#718BA3]">Two zones are required. A third zone is optional.</p>
+              <h2 className="mb-2.5 text-[13px] font-bold text-[#EAF3FF]">
+                Trend Direction
+              </h2>
+
+              <div className="grid grid-cols-3 gap-2">
+                {(["Bullish", "Bearish", "Neutral"] as TrendDirection[]).map((item) => (
+                  <TrendButton
+                    key={item}
+                    value={item}
+                    selected={trend === item}
+                    onClick={() => {
+                      setTrend(item);
+                      setMessage("");
+                    }}
+                  />
+                ))}
+              </div>
             </div>
-            <span className="rounded-md border border-[#28435A] bg-[#102235] px-2 py-1 text-[10px] text-[#8CCBFF]">{areas.length} / 3 zones</span>
+
+            <div className="h-px w-full bg-gradient-to-r from-transparent via-[#2B75B8] to-transparent" />
+
+            <div className="mt-auto rounded-xl border border-[#1764A5]/80 bg-[linear-gradient(145deg,rgba(5,34,67,0.55),rgba(5,20,42,0.75))] p-3">
+              <div className="flex items-center gap-2 text-[#5FC5FF]">
+                <Target size={19} />
+                <span className="text-[11px] font-bold text-white">
+                  Market Analysis
+                </span>
+              </div>
+              <p className="mt-1.5 text-[10px] leading-4 text-[#A1BCD9]">
+                Record the selected direction, structural prices and important price zones.
+              </p>
+            </div>
+          </aside>
+
+          {/* RIGHT: STRUCTURE AND AOI */}
+          <div className="flex min-w-0 flex-col gap-3">
+            <section className="min-w-0 rounded-[20px] border border-[#126BB1] bg-[linear-gradient(145deg,rgba(5,24,46,0.93),rgba(4,16,33,0.94))] p-3.5 shadow-[0_0_28px_rgba(0,117,255,0.08),inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-4">
+              <div className="mb-3 flex items-center gap-2.5">
+                <span className="h-5 w-1.5 rounded-full bg-[#27C5FF] shadow-[0_0_12px_rgba(39,197,255,0.55)]" />
+                <div>
+                  <h2 className="text-[15px] font-bold text-white">
+                    Structural Prices
+                  </h2>
+                  <p className="text-[10px] text-[#87A7C9]">
+                    Record the structure for the selected market direction.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid min-w-0 grid-cols-1 gap-2.5 lg:grid-cols-2">
+                <StructuralCard
+                  title="Bullish Structure"
+                  type="bullish"
+                  selected={trend === "Bullish"}
+                  fields={[
+                    { key: "hh", label: "Higher High (HH)" },
+                    { key: "hl", label: "Higher Low (HL)" },
+                  ]}
+                  structure={structure}
+                  pair={normalizedPair}
+                  onChange={updateStructure}
+                />
+
+                <StructuralCard
+                  title="Bearish Structure"
+                  type="bearish"
+                  selected={trend === "Bearish"}
+                  fields={[
+                    { key: "lh", label: "Lower High (LH)" },
+                    { key: "ll", label: "Lower Low (LL)" },
+                  ]}
+                  structure={structure}
+                  pair={normalizedPair}
+                  onChange={updateStructure}
+                />
+              </div>
+
+              {trend === "Neutral" && (
+                <p className="mt-2 rounded-lg border border-[#345575]/60 bg-[#0A1B30] px-3 py-2 text-[10px] text-[#A2B9D2]">
+                  Neutral trend selected. Structural prices are optional.
+                </p>
+              )}
+            </section>
+
+            <section className="min-w-0 rounded-[20px] border border-[#1B4771] bg-[linear-gradient(145deg,rgba(6,25,47,0.93),rgba(4,17,34,0.95))] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#168DFF]/60 bg-[#0878E7]/20 text-[11px] font-extrabold text-[#67C3FF]">
+                    2
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-[15px] font-bold text-white">
+                      Areas of Interest (AOI)
+                    </h2>
+                    <p className="text-[10px] text-[#8BA8C7]">
+                      Two zones required. Third zone optional.
+                    </p>
+                  </div>
+                </div>
+
+                <span className="shrink-0 rounded-lg border border-[#285987] bg-[#0B2947] px-2.5 py-1.5 text-[10px] font-bold text-[#85CBFF]">
+                  {areas.length} / 3 zones
+                </span>
+              </div>
+
+              <div className="grid min-w-0 grid-cols-1 gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
+                {areas.map(renderArea)}
+
+                {areas.length === 2 && (
+                  <button
+                    type="button"
+                    onClick={addThirdArea}
+                    className="flex min-h-[150px] min-w-0 flex-col items-center justify-center rounded-xl border border-dashed border-[#2673B1] bg-[#071A30]/75 p-3 text-center transition-all duration-200 hover:border-[#32B9FF] hover:bg-[#0A2747] hover:shadow-[0_0_22px_rgba(21,159,255,0.12)]"
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#149FFF] bg-[#0878E7]/20 text-[#65C9FF] shadow-[0_0_18px_rgba(21,159,255,0.22)]">
+                      <Plus size={22} />
+                    </span>
+                    <span className="mt-2 text-[12px] font-bold text-white">
+                      Add Third AOI
+                    </span>
+                    <span className="mt-1 text-[10px] text-[#91AFCE]">
+                      Optional additional zone
+                    </span>
+                  </button>
+                )}
+              </div>
+            </section>
           </div>
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {areas.map(renderArea)}
-            {areas.length === 2 && (
-              <button type="button" onClick={addThirdArea} className="flex min-h-[190px] flex-col items-center justify-center rounded-xl border border-dashed border-[#35516B] bg-[#08131E] p-4 text-center transition hover:border-[#4B86B6] hover:bg-[#0B1B2A]">
-                <span className="text-2xl leading-none text-[#6F9FC6]">+</span>
-                <span className="mt-2 text-sm font-semibold text-[#B8CADD]">Add third AOI</span>
-                <span className="mt-1 text-[11px] text-[#718BA3]">Optional additional price zone</span>
-              </button>
+        </div>
+
+        {/* SAVE / DELETE BAR */}
+        <footer className="flex min-w-0 flex-col gap-2 rounded-[18px] border border-[#1B4771] bg-[linear-gradient(110deg,rgba(5,23,44,0.97),rgba(6,28,54,0.97))] p-3 shadow-[0_10px_30px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.045)] sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div className="min-w-0">
+            <p className="text-[10px] leading-4 text-[#A5BED8]">
+              Analysis is saved locally for each currency pair.
+            </p>
+
+            {message && (
+              <p
+                role="status"
+                aria-live="polite"
+                className={`mt-1 text-[10px] font-semibold ${
+                  isSuccessMessage ? "text-[#6EE7B7]" : "text-[#FF9BA9]"
+                }`}
+              >
+                {message}
+              </p>
+            )}
+
+            {currentSaved && !message && (
+              <p className="mt-1 text-[10px] font-semibold text-[#6EE7B7]">
+                Saved analysis exists for {normalizedPair}.
+              </p>
             )}
           </div>
-        </section>
 
-        <footer className="flex flex-col gap-3 rounded-2xl border border-[#17304A] bg-[#09111A] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-[#8297AC]">Analysis is saved locally for each currency pair and can be edited later.</p>
-            {message && <p className={`mt-2 text-xs ${message.toLowerCase().includes("success") || message.toLowerCase().includes("saved") || message.toLowerCase().includes("deleted") ? "text-[#79D5A5]" : "text-[#E99AA0]"}`}>{message}</p>}
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            {currentSaved && <button type="button" onClick={deleteAnalysis} className="rounded-lg border border-[#63343B] px-4 py-2.5 text-xs font-semibold text-[#E99AA0] transition hover:bg-[#28171C]">Delete analysis</button>}
-            <button type="button" onClick={saveAnalysis} className="rounded-lg border border-[#347DB5] bg-[#17619A] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#2078B8]">Save market analysis</button>
+          <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:items-center">
+            {currentSaved && (
+              <button
+                type="button"
+                onClick={deleteAnalysis}
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#B54B61] bg-[#321725]/70 px-4 text-[10px] font-bold text-[#FFB0BC] transition hover:border-[#FF708A] hover:bg-[#512031] hover:text-white"
+              >
+                <Trash2 size={14} />
+                Delete Analysis
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={saveAnalysis}
+              className="group inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#39B9FF] bg-gradient-to-r from-[#0878E7] to-[#0756D9] px-5 text-[11px] font-extrabold text-white shadow-[0_0_0_1px_rgba(35,169,255,0.18),0_0_22px_rgba(0,117,255,0.25),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-200 hover:-translate-y-0.5 hover:from-[#159FFF] hover:to-[#0878E7]"
+            >
+              <Save size={15} />
+              Save Market Analysis
+              <ChevronRight size={15} className="transition-transform group-hover:translate-x-1" />
+            </button>
           </div>
         </footer>
       </div>
