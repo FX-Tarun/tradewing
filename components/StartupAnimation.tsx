@@ -11,16 +11,19 @@ export default function StartupAnimation({
   onComplete?: () => void;
 }) {
   const [visible, setVisible] = useState(true);
+  const [logoReady, setLogoReady] = useState(false);
+
   const onCompleteRef = useRef(onComplete);
 
-useEffect(() => {
-  onCompleteRef.current = onComplete;
-}, [onComplete]);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const atmosphereRef = useRef<HTMLDivElement | null>(null);
   const hudRef = useRef<HTMLDivElement | null>(null);
-  const logoRef = useRef<HTMLDivElement | null>(null);
+  const logoImageRef = useRef<HTMLImageElement | null>(null);
+  const logoGlowRef = useRef<HTMLDivElement | null>(null);
   const sweepRef = useRef<HTMLDivElement | null>(null);
   const sweepBandRef = useRef<HTMLDivElement | null>(null);
   const marketTextRef = useRef<HTMLDivElement | null>(null);
@@ -28,17 +31,27 @@ useEffect(() => {
   const accentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!visible || !stageRef.current) return;
+    // Wait for the actual logo asset before starting the animation.
+    if (!visible || !logoReady || !stageRef.current) return;
 
     const ctx = gsap.context(() => {
       const stage = stageRef.current;
       const atmosphere = atmosphereRef.current;
       const hud = hudRef.current;
-      const logo = logoRef.current;
+      const logoImage = logoImageRef.current;
+      const logoGlow = logoGlowRef.current;
       const sweep = sweepRef.current;
       const sweepBand = sweepBandRef.current;
 
-      if (!stage || !atmosphere || !hud || !logo) return;
+      if (
+        !stage ||
+        !atmosphere ||
+        !hud ||
+        !logoImage ||
+        !logoGlow
+      ) {
+        return;
+      }
 
       const rings = gsap.utils.toArray<HTMLElement>(
         ".hud-ring",
@@ -58,18 +71,14 @@ useEffect(() => {
       const ticks = hud.querySelector(".hud-ticks");
       const core = hud.querySelector(".hud-core");
 
-      gsap.set(stage, {
-        opacity: 1,
-      });
+      gsap.set(stage, { opacity: 1 });
 
       gsap.set(atmosphere, {
         opacity: 0,
         scale: 0.65,
       });
 
-      gsap.set(hud, {
-        opacity: 1,
-      });
+      gsap.set(hud, { opacity: 1 });
 
       gsap.set(rings, {
         opacity: 0,
@@ -87,8 +96,7 @@ useEffect(() => {
         rotation: -20,
       });
 
-      /* SYMMETRICAL PARTICLE ALIGNMENT */
-
+      // Keep particles centred while revealing their positions.
       gsap.set(particles, {
         opacity: 0,
         scale: 0,
@@ -101,24 +109,30 @@ useEffect(() => {
         scale: 0.5,
       });
 
-      /* CINEMATIC LOGO INITIAL STATE */
-
-      gsap.set(logo, {
+      /*
+       * LOGO INITIAL STATE
+       *
+       * The main logo remains sharp.
+       * The separate glow layer is clipped to the upper symbol area,
+       * excluding the lettering underneath the symbol.
+       */
+      gsap.set(logoImage, {
         opacity: 0,
-        scale: 0.97,
+        scale: 0.975,
         transformOrigin: "50% 50%",
-        filter: "drop-shadow(0 0 0px rgba(21,159,255,0))",
       });
 
-      /* METALLIC SWEEP INITIAL STATE */
+      gsap.set(logoGlow, {
+        opacity: 0,
+        scale: 0.985,
+        transformOrigin: "50% 50%",
+      });
 
       if (sweep && sweepBand) {
-        gsap.set(sweep, {
-          opacity: 1,
-        });
+        gsap.set(sweep, { opacity: 1 });
 
         gsap.set(sweepBand, {
-          xPercent: -160,
+          xPercent: -180,
           opacity: 0,
         });
       }
@@ -140,13 +154,12 @@ useEffect(() => {
           ease: "power3.out",
         },
         onComplete: () => {
-  setVisible(false);
-  onCompleteRef.current?.();
-},
+          setVisible(false);
+          onCompleteRef.current?.();
+        },
       });
 
-      /* ATMOSPHERIC ENERGY FIELD */
-
+      // Atmospheric background.
       timeline.to(
         atmosphere,
         {
@@ -158,8 +171,7 @@ useEffect(() => {
         0
       );
 
-      /* CENTRAL ENERGY CORE */
-
+      // Central energy core.
       timeline.to(
         core,
         {
@@ -171,8 +183,7 @@ useEffect(() => {
         0.25
       );
 
-      /* CONCENTRIC HUD RINGS */
-
+      // Concentric HUD rings.
       timeline.to(
         rings,
         {
@@ -187,8 +198,7 @@ useEffect(() => {
         0.25
       );
 
-      /* SEGMENTED ROTATING ARCS */
-
+      // Segmented rotating arcs.
       timeline.to(
         arcs,
         {
@@ -203,20 +213,18 @@ useEffect(() => {
         0.65
       );
 
-      /* FINE RADIAL MARKINGS */
-
+      // Fine radial markings.
       timeline.to(
         ticks,
         {
-          opacity: 0.60,
+          opacity: 0.6,
           rotation: 0,
           duration: 1,
         },
         0.75
       );
 
-      /* SYMMETRICAL PARTICLE REVEAL */
-
+      // Symmetrical particle reveal.
       timeline.to(
         particles,
         {
@@ -232,61 +240,78 @@ useEffect(() => {
         1
       );
 
-      /* CINEMATIC LOGO EMERGENCE */
+      /*
+       * VECTOR SYMBOL REVEAL
+       *
+       * A short, restrained blue flare appears behind the symbol.
+       * It expands slightly and fades completely.
+       * It does not remain glowing after the reveal.
+       */
 
       timeline.to(
-        logo,
+        logoGlow,
+        {
+          opacity: 0.48,
+          scale: 1.025,
+          duration: 0.38,
+          ease: "power2.out",
+        },
+        0.98
+      );
+
+      timeline.to(
+        logoImage,
         {
           opacity: 1,
           scale: 1,
-          filter:
-            "drop-shadow(0 0 19px rgba(21,159,255,0.34))",
-          duration: 0.9,
+          duration: 0.88,
           ease: "power3.out",
         },
-        1.05
+        1.08
       );
 
-      /* SIMULTANEOUS METALLIC LIGHT SWEEP */
+      // Fade the symbol glow completely away.
+      timeline.to(
+        logoGlow,
+        {
+          opacity: 0,
+          scale: 1.075,
+          duration: 0.72,
+          ease: "power2.in",
+        },
+        1.48
+      );
 
+      /*
+       * SHOOTING-STAR LIGHT SWEEP
+       *
+       * The sweep travels across the symbol only.
+       * Its mask and clipping prevent it from illuminating the lettering.
+       */
       if (sweep && sweepBand) {
         timeline.to(
           sweepBand,
           {
-            xPercent: 460,
-            opacity: 0.95,
-            duration: 0.85,
+            xPercent: 520,
+            opacity: 0.72,
+            duration: 0.72,
             ease: "power2.inOut",
           },
-          1.10
+          1.15
         );
 
         timeline.to(
           sweepBand,
           {
             opacity: 0,
-            duration: 0.16,
+            duration: 0.2,
             ease: "power2.out",
           },
-          1.82
+          1.72
         );
       }
 
-      /* FINAL LOGO ILLUMINATION SETTLING */
-
-      timeline.to(
-        logo,
-        {
-          filter:
-            "drop-shadow(0 0 12px rgba(21,159,255,0.24))",
-          duration: 0.35,
-          ease: "sine.out",
-        },
-        1.95
-      );
-
-      /* MARKET IGNITION */
-
+      // MARKET IGNITION text — unchanged.
       timeline.to(
         marketTextRef.current,
         {
@@ -298,8 +323,7 @@ useEffect(() => {
         2.05
       );
 
-      /* TRADEWING WORDMARK */
-
+      // TRADEWING wordmark — unchanged.
       timeline.to(
         brandTextRef.current,
         {
@@ -322,35 +346,42 @@ useEffect(() => {
         2.55
       );
 
-      /* CONTINUOUS HUD MOVEMENT */
+      // Continuous HUD movement.
+      if (rings[0]) {
+        gsap.to(rings[0], {
+          rotation: 360,
+          duration: 24,
+          repeat: -1,
+          ease: "none",
+        });
+      }
 
-      gsap.to(rings[0], {
-        rotation: 360,
-        duration: 24,
-        repeat: -1,
-        ease: "none",
-      });
+      if (rings[1]) {
+        gsap.to(rings[1], {
+          rotation: -360,
+          duration: 32,
+          repeat: -1,
+          ease: "none",
+        });
+      }
 
-      gsap.to(rings[1], {
-        rotation: -360,
-        duration: 32,
-        repeat: -1,
-        ease: "none",
-      });
+      if (arcs[0]) {
+        gsap.to(arcs[0], {
+          rotation: "+=360",
+          duration: 12,
+          repeat: -1,
+          ease: "none",
+        });
+      }
 
-      gsap.to(arcs[0], {
-        rotation: "+=360",
-        duration: 12,
-        repeat: -1,
-        ease: "none",
-      });
-
-      gsap.to(arcs[1], {
-        rotation: "-=360",
-        duration: 18,
-        repeat: -1,
-        ease: "none",
-      });
+      if (arcs[1]) {
+        gsap.to(arcs[1], {
+          rotation: "-=360",
+          duration: 18,
+          repeat: -1,
+          ease: "none",
+        });
+      }
 
       gsap.to(core, {
         opacity: 0.55,
@@ -370,8 +401,7 @@ useEffect(() => {
         ease: "sine.inOut",
       });
 
-      /* SMOOTH TRANSITION TO DASHBOARD */
-
+      // Smooth transition to the existing dashboard hand-off.
       timeline.to(
         stage,
         {
@@ -386,7 +416,7 @@ useEffect(() => {
     return () => {
       ctx.revert();
     };
-  }, [visible]);
+  }, [visible, logoReady]);
 
   if (!visible) return null;
 
@@ -397,16 +427,13 @@ useEffect(() => {
       aria-hidden="true"
     >
       <div className="startup-content">
-
-        {/* ATMOSPHERIC BACKGROUND */}
-
+        {/* Atmospheric background */}
         <div
           ref={atmosphereRef}
           className="startup-atmosphere"
         />
 
-        {/* FUTURISTIC HUD SYSTEM */}
-
+        {/* Futuristic HUD system */}
         <div
           ref={hudRef}
           className="startup-hud"
@@ -424,8 +451,7 @@ useEffect(() => {
           <div className="hud-arc hud-arc-two" />
           <div className="hud-arc hud-arc-three" />
 
-          {/* EIGHT EQUALLY SPACED PARTICLES */}
-
+          {/* Eight equally spaced particles */}
           <div
             className="hud-particle"
             style={{ left: "50%", top: "4%" }}
@@ -469,14 +495,60 @@ useEffect(() => {
           <div className="hud-scan-line" />
         </div>
 
-        {/* ORIGINAL TRADEWING LOGO */}
-
+        {/* Original Vector logo */}
         <div className="startup-logo-wrap">
           <div
-            ref={logoRef}
             className="startup-logo"
+            style={{
+              opacity: 1,
+              filter: "none",
+            }}
           >
+            {/*
+              Isolated glow layer.
+
+              The lower 32% is clipped so the glow affects
+              the Vector symbol, not the lettering underneath.
+            */}
+            <div
+              ref={logoGlowRef}
+              className="startup-logo-glow"
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 0,
+                opacity: 0,
+                pointerEvents: "none",
+                mixBlendMode: "screen",
+                transformOrigin: "50% 50%",
+                clipPath: "inset(0 0 32% 0)",
+                overflow: "hidden",
+              }}
+            >
+              <Image
+                src="/vector-logo.png"
+                alt=""
+                aria-hidden="true"
+                width={1536}
+                height={1024}
+                quality={100}
+                priority
+                sizes="(max-width: 640px) 84vw, 520px"
+                className="startup-logo-image"
+                style={{
+                  display: "block",
+                  width: "100%",
+                  height: "auto",
+                  filter:
+                    "blur(10px) saturate(1.15) brightness(1.08) drop-shadow(0 0 12px rgba(21,159,255,0.42))",
+                  userSelect: "none",
+                }}
+              />
+            </div>
+
+            {/* Sharp foreground logo */}
             <Image
+              ref={logoImageRef}
               src="/vector-logo.png"
               alt="TradeWing Logo"
               width={1536}
@@ -485,11 +557,29 @@ useEffect(() => {
               priority
               sizes="(max-width: 640px) 84vw, 520px"
               className="startup-logo-image"
+              onLoad={() => setLogoReady(true)}
+              onError={() => setLogoReady(true)}
+              style={{
+                position: "relative",
+                zIndex: 1,
+                opacity: 0,
+                willChange: "transform, opacity",
+              }}
             />
 
+            {/*
+              Shooting-star sweep.
+
+              The same clipping keeps the light sweep
+              restricted to the Vector symbol.
+            */}
             <div
               ref={sweepRef}
               className="startup-logo-sweep"
+              style={{
+                zIndex: 2,
+                clipPath: "inset(0 0 32% 0)",
+              }}
             >
               <div
                 ref={sweepBandRef}
@@ -499,8 +589,7 @@ useEffect(() => {
           </div>
         </div>
 
-        {/* INTRO TYPOGRAPHY */}
-
+        {/* Intro typography */}
         <div className="startup-text">
           <div
             ref={marketTextRef}

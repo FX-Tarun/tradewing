@@ -51,9 +51,18 @@ type MarketAnalysis = {
 };
 
 const PAIR_OPTIONS = [
-  "EURUSD", "GBPUSD", "USDJPY", "USDCHF",
-  "USDCAD", "AUDUSD", "NZDUSD", "EURGBP",
-  "EURJPY", "GBPJPY", "AUDJPY", "CADJPY",
+  "EURUSD",
+  "GBPUSD",
+  "USDJPY",
+  "USDCHF",
+  "USDCAD",
+  "AUDUSD",
+  "NZDUSD",
+  "EURGBP",
+  "EURJPY",
+  "GBPJPY",
+  "AUDJPY",
+  "CADJPY",
 ];
 
 const EMPTY_STRUCTURE: StructuralDraft = {
@@ -101,6 +110,7 @@ function readSavedAnalyses(): Record<string, MarketAnalysis> {
     if (!raw) return {};
 
     const parsed: unknown = JSON.parse(raw);
+
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {};
     }
@@ -130,8 +140,10 @@ function readSavedAnalyses(): Record<string, MarketAnalysis> {
           : {};
 
       const structure: MarketAnalysis["structure"] = {};
+
       for (const key of ["hh", "hl", "lh", "ll"] as const) {
         const value = Number(rawStructure[key]);
+
         if (Number.isFinite(value) && value > 0) {
           structure[key] = value;
         }
@@ -140,6 +152,7 @@ function readSavedAnalyses(): Record<string, MarketAnalysis> {
       const areas = Array.isArray(item.areas)
         ? item.areas.flatMap((area, index) => {
             if (!area || typeof area !== "object") return [];
+
             const zone = area as Record<string, unknown>;
             const upper = Number(zone.upper);
             const lower = Number(zone.lower);
@@ -152,14 +165,16 @@ function readSavedAnalyses(): Record<string, MarketAnalysis> {
               return [];
             }
 
-            return [{
-              id:
-                typeof zone.id === "string"
-                  ? zone.id
-                  : `AOI-${index + 1}`,
-              upper,
-              lower,
-            }];
+            return [
+              {
+                id:
+                  typeof zone.id === "string"
+                    ? zone.id
+                    : `AOI-${index + 1}`,
+                upper,
+                lower,
+              },
+            ];
           })
         : [];
 
@@ -188,8 +203,11 @@ function readSavedAnalyses(): Record<string, MarketAnalysis> {
 function getMostRecentlySavedPair(
   analyses: Record<string, MarketAnalysis>
 ): string | null {
-  return Object.values(analyses)
-    .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.pair ?? null;
+  return (
+    Object.values(analyses).sort(
+      (a, b) => b.updatedAt - a.updatedAt
+    )[0]?.pair ?? null
+  );
 }
 
 function MountainBackdrop() {
@@ -244,7 +262,7 @@ function PriceInput({
         {label}
       </span>
 
-      <div className="flex h-10 min-w-0 items-center rounded-lg border border-[#285078] bg-[#041326]/95 transition focus-within:border-[#24B8FF] focus-within:shadow-[0_0_0_3px_rgba(21,159,255,0.10),0_0_18px_rgba(21,159,255,0.10)]">
+      <div className="tw-price-control flex h-9 min-w-0 items-center rounded-lg border border-[#285078] bg-[#041326]/95 transition">
         <span className="flex h-full w-9 shrink-0 items-center justify-center text-[#65B9F5]">
           <Crosshair size={15} />
         </span>
@@ -256,7 +274,9 @@ function PriceInput({
           onChange={(event) =>
             onChange(event.target.value.replace(/[^0-9.]/g, ""))
           }
-          placeholder={placeholder || (precision === 3 ? "150.000" : "1.27500")}
+          placeholder={
+            placeholder || (precision === 3 ? "150.000" : "1.27500")
+          }
           className="h-full w-full min-w-0 bg-transparent pr-2 text-[12px] font-semibold tabular-nums text-white outline-none placeholder:text-[#617D9B]"
         />
 
@@ -312,13 +332,13 @@ function TrendButton({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border transition-all duration-200 ${
+      className={`tw-trend-button flex h-[54px] min-w-0 flex-row items-center justify-center gap-2 rounded-xl border transition-all duration-200 ${
         selected
           ? selectedStyle
           : "border-[#254566] bg-[#07182B]/90 text-[#9BB6D1] hover:border-[#4386BD] hover:bg-[#0C2541]"
       }`}
     >
-      <Icon size={23} strokeWidth={2.2} />
+      <Icon size={20} strokeWidth={2.2} />
       <span className="text-[11px] font-bold">{value}</span>
     </button>
   );
@@ -345,7 +365,9 @@ function StructuralCard({
 
   return (
     <section
-      className={`min-w-0 overflow-hidden rounded-xl border ${
+      className={`tw-structure-card ${
+        bullish ? "tw-structure-bullish" : "tw-structure-bearish"
+      } relative min-w-0 overflow-hidden rounded-xl border ${
         selected
           ? bullish
             ? "border-[#168B91]/70 bg-[#06313B]/60"
@@ -354,14 +376,14 @@ function StructuralCard({
       }`}
     >
       <div
-        className={`flex h-10 items-center gap-2.5 border-b px-3 ${
+        className={`relative z-[1] flex h-10 items-center gap-2.5 border-b px-3 ${
           bullish
             ? "border-[#147D83]/25 bg-[#0A4D4C]/30"
             : "border-[#8A4055]/25 bg-[#672A3D]/30"
         }`}
       >
         <span
-          className={`flex h-7 w-7 items-center justify-center rounded-full ${
+          className={`flex h-6 w-6 items-center justify-center rounded-full ${
             bullish
               ? "bg-[#0B8D76]/30 text-[#5AF0C1]"
               : "bg-[#B63D59]/30 text-[#FF9BAB]"
@@ -385,7 +407,7 @@ function StructuralCard({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 p-3">
+      <div className="relative z-[1] grid grid-cols-1 gap-2 p-2.5">
         {fields.map((field) => (
           <PriceInput
             key={field.key}
@@ -403,9 +425,12 @@ function StructuralCard({
 export default function TerminalPage() {
   const [pair, setPair] = useState("EURUSD");
   const [trend, setTrend] = useState<TrendDirection>("Bullish");
-  const [structure, setStructure] = useState<StructuralDraft>(EMPTY_STRUCTURE);
+  const [structure, setStructure] =
+    useState<StructuralDraft>(EMPTY_STRUCTURE);
   const [areas, setAreas] = useState<AreaDraft[]>(EMPTY_AREAS);
-  const [savedAnalyses, setSavedAnalyses] = useState<Record<string, MarketAnalysis>>({});
+  const [savedAnalyses, setSavedAnalyses] = useState<
+    Record<string, MarketAnalysis>
+  >({});
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [pasteOpen, setPasteOpen] = useState<number | null>(null);
@@ -423,9 +448,7 @@ export default function TerminalPage() {
   );
 
   const otherPairOptions = useMemo(
-    () => PAIR_OPTIONS.filter(
-      (option) => !savedAnalyses[option]
-    ),
+    () => PAIR_OPTIONS.filter((option) => !savedAnalyses[option]),
     [savedAnalyses]
   );
 
@@ -434,6 +457,7 @@ export default function TerminalPage() {
     setSavedAnalyses(saved);
 
     let rememberedPair = "";
+
     try {
       rememberedPair = normalizePair(
         window.localStorage.getItem(ACTIVE_PAIR_STORAGE_KEY) ?? ""
@@ -465,14 +489,21 @@ export default function TerminalPage() {
 
     return () => {
       window.removeEventListener("storage", handleStorage);
-      window.removeEventListener(MARKET_ANALYSIS_EVENT, refreshSavedAnalyses);
+      window.removeEventListener(
+        MARKET_ANALYSIS_EVENT,
+        refreshSavedAnalyses
+      );
     };
   }, []);
 
   useEffect(() => {
     if (!loaded) return;
+
     try {
-      window.localStorage.setItem(ACTIVE_PAIR_STORAGE_KEY, normalizedPair);
+      window.localStorage.setItem(
+        ACTIVE_PAIR_STORAGE_KEY,
+        normalizedPair
+      );
     } catch {
       // Pair selection remains usable if browser storage is unavailable.
     }
@@ -514,20 +545,29 @@ export default function TerminalPage() {
         paste: "",
       },
       ...(saved.areas.length === 3
-        ? [{
-            upper: String(saved.areas[2]?.upper ?? ""),
-            lower: String(saved.areas[2]?.lower ?? ""),
-            paste: "",
-          }]
+        ? [
+            {
+              upper: String(saved.areas[2]?.upper ?? ""),
+              lower: String(saved.areas[2]?.lower ?? ""),
+              paste: "",
+            },
+          ]
         : []),
     ]);
   }, [normalizedPair, loaded, savedAnalyses]);
 
-  const updateStructure = (key: keyof StructuralDraft, value: string) => {
+  const updateStructure = (
+    key: keyof StructuralDraft,
+    value: string
+  ) => {
     setStructure((current) => ({ ...current, [key]: value }));
   };
 
-  const updateArea = (index: number, field: keyof AreaDraft, value: string) => {
+  const updateArea = (
+    index: number,
+    field: keyof AreaDraft,
+    value: string
+  ) => {
     setAreas((current) =>
       current.map((area, i) =>
         i === index ? { ...area, [field]: value } : area
@@ -539,12 +579,16 @@ export default function TerminalPage() {
     const parsed = parsePriceRange(areas[index]?.paste ?? "");
 
     if (!parsed) {
-      setMessage("Paste exactly two prices, for example: 1.27500 - 1.27000.");
+      setMessage(
+        "Paste exactly two prices, for example: 1.27500 - 1.27000."
+      );
       return;
     }
 
     setAreas((current) =>
-      current.map((area, i) => i === index ? { ...area, ...parsed } : area)
+      current.map((area, i) =>
+        i === index ? { ...area, ...parsed } : area
+      )
     );
 
     setPasteOpen(null);
@@ -553,7 +597,10 @@ export default function TerminalPage() {
 
   const addThirdArea = () => {
     if (areas.length < 3) {
-      setAreas((current) => [...current, { upper: "", lower: "", paste: "" }]);
+      setAreas((current) => [
+        ...current,
+        { upper: "", lower: "", paste: "" },
+      ]);
     }
   };
 
@@ -564,7 +611,10 @@ export default function TerminalPage() {
   };
 
   const saveAnalysis = () => {
-    if (normalizedPair.length !== 6 || !/^[A-Z]{6}$/.test(normalizedPair)) {
+    if (
+      normalizedPair.length !== 6 ||
+      !/^[A-Z]{6}$/.test(normalizedPair)
+    ) {
       setMessage("Enter a valid six-letter forex pair, such as EURUSD.");
       return;
     }
@@ -575,19 +625,29 @@ export default function TerminalPage() {
       lower: parsePrice(area.lower),
     }));
 
-    if (parsedAreas.some((area) => area.upper === null || area.lower === null)) {
-      setMessage("Enter both upper and lower prices for every required AOI.");
+    if (
+      parsedAreas.some(
+        (area) => area.upper === null || area.lower === null
+      )
+    ) {
+      setMessage(
+        "Enter both upper and lower prices for every required AOI."
+      );
       return;
     }
 
-    if (parsedAreas.some((area) => area.upper! <= area.lower!)) {
-      setMessage("Each AOI upper price must be greater than its lower price.");
+    if (
+      parsedAreas.some(
+        (area) => area.upper! <= area.lower!
+      )
+    ) {
+      setMessage(
+        "Each AOI upper price must be greater than its lower price."
+      );
       return;
     }
 
-    // Trend selection is independent from the numeric structure fields.
-    // Save whichever structural prices are present without blocking a trend-only
-    // update or silently reclassifying LH/LL prices as HH/HL (or vice versa).
+    // Structural prices remain optional and independent of trend selection.
     const parsedStructure: MarketAnalysis["structure"] = {};
 
     for (const key of ["hh", "hl", "lh", "ll"] as const) {
@@ -611,27 +671,42 @@ export default function TerminalPage() {
     };
 
     const latestSaved = readSavedAnalyses();
-    const next = { ...latestSaved, [normalizedPair]: analysis };
+    const next = {
+      ...latestSaved,
+      [normalizedPair]: analysis,
+    };
 
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(next)
+      );
+
       setSavedAnalyses(next);
 
       window.dispatchEvent(
-        new CustomEvent(MARKET_ANALYSIS_EVENT, { detail: analysis })
+        new CustomEvent(MARKET_ANALYSIS_EVENT, {
+          detail: analysis,
+        })
       );
 
       setMessage(`${normalizedPair} analysis saved successfully.`);
     } catch (error) {
       console.error("[TradeWing] Could not save analysis:", error);
-      setMessage("Could not save analysis. Check browser storage settings.");
+      setMessage(
+        "Could not save analysis. Check browser storage settings."
+      );
     }
   };
 
   const deleteAnalysis = () => {
     if (!currentSaved) return;
 
-    if (!window.confirm(`Delete the saved analysis for ${normalizedPair}?`)) {
+    if (
+      !window.confirm(
+        `Delete the saved analysis for ${normalizedPair}?`
+      )
+    ) {
       return;
     }
 
@@ -639,10 +714,16 @@ export default function TerminalPage() {
     delete next[normalizedPair];
 
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(next)
+      );
+
       setSavedAnalyses(next);
 
-      const fallbackPair = getMostRecentlySavedPair(next) || "EURUSD";
+      const fallbackPair =
+        getMostRecentlySavedPair(next) || "EURUSD";
+
       setPair(fallbackPair);
 
       if (!next[fallbackPair]) {
@@ -653,7 +734,10 @@ export default function TerminalPage() {
 
       window.dispatchEvent(
         new CustomEvent(MARKET_ANALYSIS_EVENT, {
-          detail: { pair: normalizedPair, deleted: true },
+          detail: {
+            pair: normalizedPair,
+            deleted: true,
+          },
         })
       );
 
@@ -667,21 +751,26 @@ export default function TerminalPage() {
   const renderArea = (area: AreaDraft, index: number) => (
     <section
       key={index}
-      className="min-w-0 rounded-xl border border-[#28577F] bg-[linear-gradient(145deg,rgba(8,34,63,0.91),rgba(5,19,37,0.96))] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition hover:border-[#3688C5]"
+      className="tw-aoi-card relative min-w-0 overflow-hidden rounded-xl border border-[#28577F] bg-[linear-gradient(145deg,rgba(8,34,63,0.91),rgba(5,19,37,0.96))] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition"
     >
-      <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
+      <div className="relative z-[1] mb-2 flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0878E7] text-[11px] font-extrabold text-white shadow-[0_0_14px_rgba(0,128,255,0.35)]">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0878E7] text-[11px] font-extrabold text-white shadow-[0_0_14px_rgba(0,128,255,0.35)]">
             {index + 1}
           </span>
+
           <h3 className="truncate text-[12px] font-bold text-[#E9F3FF]">
-            Area of Interest {String(index + 1).padStart(2, "0")}
+            AOI {String(index + 1).padStart(2, "0")}
           </h3>
         </div>
 
         <button
           type="button"
-          onClick={() => setPasteOpen((current) => current === index ? null : index)}
+          onClick={() =>
+            setPasteOpen((current) =>
+              current === index ? null : index
+            )
+          }
           className="shrink-0 rounded-md border border-[#3474A6] bg-[#0A2542] px-2 py-1.5 text-[10px] font-bold text-[#9BD6FF] transition hover:border-[#35B7FF] hover:bg-[#10385D]"
         >
           Paste range
@@ -689,10 +778,12 @@ export default function TerminalPage() {
       </div>
 
       {pasteOpen === index && (
-        <div className="mb-3 flex min-w-0 gap-2">
+        <div className="tw-paste-reveal relative z-[1] mb-3 flex min-w-0 gap-2">
           <input
             value={area.paste}
-            onChange={(event) => updateArea(index, "paste", event.target.value)}
+            onChange={(event) =>
+              updateArea(index, "paste", event.target.value)
+            }
             onPaste={(event) => {
               const pasted = event.clipboardData.getData("text");
               const parsed = parsePriceRange(pasted);
@@ -702,7 +793,9 @@ export default function TerminalPage() {
 
                 setAreas((current) =>
                   current.map((item, i) =>
-                    i === index ? { ...item, ...parsed, paste: pasted } : item
+                    i === index
+                      ? { ...item, ...parsed, paste: pasted }
+                      : item
                   )
                 );
 
@@ -724,18 +817,22 @@ export default function TerminalPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-2.5">
+      <div className="relative z-[1] grid grid-cols-1 gap-2">
         <PriceInput
           label="Upper price"
           value={area.upper}
-          onChange={(value) => updateArea(index, "upper", value)}
+          onChange={(value) =>
+            updateArea(index, "upper", value)
+          }
           pair={normalizedPair}
         />
 
         <PriceInput
           label="Lower price"
           value={area.lower}
-          onChange={(value) => updateArea(index, "lower", value)}
+          onChange={(value) =>
+            updateArea(index, "lower", value)
+          }
           pair={normalizedPair}
         />
       </div>
@@ -744,7 +841,7 @@ export default function TerminalPage() {
         <button
           type="button"
           onClick={removeThirdArea}
-          className="mt-2 text-[10px] font-bold text-[#FF9BA9] hover:text-white"
+          className="relative z-[1] mt-2 text-[10px] font-bold text-[#FF9BA9] transition hover:text-white"
         >
           Remove third zone
         </button>
@@ -758,24 +855,27 @@ export default function TerminalPage() {
     message.toLowerCase().includes("deleted");
 
   return (
-    <main className="relative isolate min-h-full overflow-hidden bg-[#06101D] px-3 py-3 text-[#EAF3FF] sm:px-4">
+    <main className="relative isolate min-h-full overflow-hidden bg-[#06101D] px-3 py-3 text-[#EAF3FF] sm:px-4 xl:h-full xl:min-h-0">
       <MountainBackdrop />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-col gap-3">
-        {/* COMPACT PAGE HEADER */}
-        <header className="flex min-w-0 items-center justify-between gap-4">
+      <div className="tw-workspace relative z-10 mx-auto flex w-full max-w-[1600px] flex-col gap-3 xl:h-full xl:min-h-0">
+        {/* PAGE HEADER */}
+        <header className="flex min-w-0 shrink-0 items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="h-10 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-[#48D8FF] to-[#0878FF] shadow-[0_0_18px_rgba(21,159,255,0.65)]" />
+            <span className="h-9 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-[#48D8FF] to-[#0878FF] shadow-[0_0_18px_rgba(21,159,255,0.55)]" />
 
             <div className="min-w-0">
               <p className="text-[9px] font-extrabold uppercase tracking-[0.22em] text-[#55B9FF]">
                 TradeWing / Market Workspace
               </p>
-              <h1 className="text-[24px] font-bold tracking-[-0.035em] text-white sm:text-[27px]">
+
+              <h1 className="text-[23px] font-bold tracking-[-0.035em] text-white sm:text-[25px]">
                 New Trade Analysis
               </h1>
-              <p className="mt-0.5 text-[11px] text-[#A0B8D3]">
-                Record your external TradingView analysis and save it for Market Insight.
+
+              <p className="text-[10px] text-[#A0B8D3]">
+                Record your external TradingView analysis and save it for
+                Market Insight.
               </p>
             </div>
           </div>
@@ -786,216 +886,214 @@ export default function TerminalPage() {
           </div>
         </header>
 
-        {/* MAIN WORKSPACE */}
-        <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(235px,0.29fr)_minmax(0,0.71fr)]">
-          {/* LEFT: PAIR AND DIRECTION */}
-          <aside className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-[#1B4771] bg-[linear-gradient(155deg,rgba(5,23,44,0.94),rgba(4,17,33,0.96))] p-4 shadow-[0_14px_45px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.045)]">
-            <div>
-              <label
-                htmlFor="terminal-pair"
-                className="mb-2 block text-[12px] font-bold text-[#EAF3FF]"
-              >
-                Currency Pair
-              </label>
+        {/* PAIR AND TREND CONTROLS */}
+        <section className="tw-control-panel grid min-w-0 shrink-0 grid-cols-1 gap-3 rounded-[18px] border border-[#1B4771] bg-[linear-gradient(145deg,rgba(5,23,44,0.96),rgba(4,17,33,0.97))] p-3 shadow-[0_10px_32px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.04)] lg:grid-cols-[minmax(220px,0.72fr)_minmax(0,1.28fr)] lg:items-center">
+          <div className="min-w-0">
+            <label
+              htmlFor="terminal-pair"
+              className="mb-1.5 block text-[11px] font-bold text-[#EAF3FF]"
+            >
+              Currency Pair
+            </label>
 
-              <div className="relative">
-                <select
-                  id="terminal-pair"
-                  value={normalizedPair}
-                  onChange={(event) => {
-                    setPair(normalizePair(event.target.value));
-                    setMessage("");
-                  }}
-                  className="h-11 w-full appearance-none rounded-xl border border-[#28527B] bg-[#06162B] px-3 pr-10 text-[13px] font-extrabold tracking-wide text-white outline-none transition focus:border-[#25A9FF] focus:shadow-[0_0_0_3px_rgba(21,159,255,0.10)]"
-                >
-                  {savedPairs.length > 0 && (
-                    <optgroup label="Saved analyses">
-                      {savedPairs.map((analysis) => (
-                        <option key={analysis.pair} value={analysis.pair}>
-                          {analysis.pair} · {analysis.trend}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="All currency pairs">
-                    {otherPairOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
+            <div className="relative">
+              <select
+                id="terminal-pair"
+                value={normalizedPair}
+                onChange={(event) => {
+                  setPair(normalizePair(event.target.value));
+                  setMessage("");
+                }}
+                className="tw-pair-select h-10 w-full appearance-none rounded-xl border border-[#28527B] bg-[#06162B] px-3 pr-10 text-[12px] font-extrabold tracking-wide text-white outline-none transition focus:border-[#25A9FF] focus:shadow-[0_0_0_3px_rgba(21,159,255,0.10)]"
+              >
+                {savedPairs.length > 0 && (
+                  <optgroup label="Saved analyses">
+                    {savedPairs.map((analysis) => (
+                      <option
+                        key={analysis.pair}
+                        value={analysis.pair}
+                      >
+                        {analysis.pair} · {analysis.trend}
                       </option>
                     ))}
                   </optgroup>
-                </select>
+                )}
 
-                <ChevronDown
-                  size={16}
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8DB9E4]"
+                <optgroup label="All currency pairs">
+                  {otherPairOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+
+              <ChevronDown
+                size={16}
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8DB9E4]"
+              />
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <h2 className="mb-1.5 text-[11px] font-bold text-[#EAF3FF]">
+              Trend Direction
+            </h2>
+
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                ["Bullish", "Bearish", "Neutral"] as TrendDirection[]
+              ).map((item) => (
+                <TrendButton
+                  key={item}
+                  value={item}
+                  selected={trend === item}
+                  onClick={() => {
+                    setTrend(item);
+                    setMessage("");
+                  }}
                 />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* STRUCTURAL PRICES AND AOIs */}
+        <div
+          key={normalizedPair}
+          className="tw-pair-transition grid min-w-0 grid-cols-1 gap-3 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]"
+        >
+          {/* STRUCTURAL PRICES */}
+          <section className="tw-section-panel flex min-w-0 flex-col rounded-[20px] border border-[#126BB1] bg-[linear-gradient(145deg,rgba(5,24,46,0.93),rgba(4,16,33,0.94))] p-3 shadow-[0_0_28px_rgba(0,117,255,0.08),inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <div className="mb-2.5 flex shrink-0 items-center gap-2.5">
+              <span className="h-5 w-1.5 rounded-full bg-[#27C5FF] shadow-[0_0_12px_rgba(39,197,255,0.55)]" />
+
+              <div>
+                <h2 className="text-[14px] font-bold text-white">
+                  Structural Prices
+                </h2>
+
+                <p className="text-[10px] text-[#87A7C9]">
+                  Record the structure for the selected market direction.
+                </p>
               </div>
             </div>
 
-            <div>
-              <h2 className="mb-2.5 text-[13px] font-bold text-[#EAF3FF]">
-                Trend Direction
-              </h2>
+            <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+              <StructuralCard
+                title="Bullish Structure"
+                type="bullish"
+                selected={trend === "Bullish"}
+                fields={[
+                  { key: "hh", label: "Higher High (HH)" },
+                  { key: "hl", label: "Higher Low (HL)" },
+                ]}
+                structure={structure}
+                pair={normalizedPair}
+                onChange={updateStructure}
+              />
 
-              <div className="grid grid-cols-3 gap-2">
-                {(["Bullish", "Bearish", "Neutral"] as TrendDirection[]).map((item) => (
-                  <TrendButton
-                    key={item}
-                    value={item}
-                    selected={trend === item}
-                    onClick={() => {
-                      setTrend(item);
-                      setMessage("");
-                    }}
-                  />
-                ))}
-              </div>
+              <StructuralCard
+                title="Bearish Structure"
+                type="bearish"
+                selected={trend === "Bearish"}
+                fields={[
+                  { key: "lh", label: "Lower High (LH)" },
+                  { key: "ll", label: "Lower Low (LL)" },
+                ]}
+                structure={structure}
+                pair={normalizedPair}
+                onChange={updateStructure}
+              />
             </div>
 
-            <div className="h-px w-full bg-gradient-to-r from-transparent via-[#2B75B8] to-transparent" />
-
-            <div className="mt-auto rounded-xl border border-[#1764A5]/80 bg-[linear-gradient(145deg,rgba(5,34,67,0.55),rgba(5,20,42,0.75))] p-3">
-              <div className="flex items-center gap-2 text-[#5FC5FF]">
-                <Target size={19} />
-                <span className="text-[11px] font-bold text-white">
-                  Market Analysis
-                </span>
-              </div>
-              <p className="mt-1.5 text-[10px] leading-4 text-[#A1BCD9]">
-                Record the selected direction, structural prices and important price zones.
+            {trend === "Neutral" && (
+              <p className="mt-2 shrink-0 rounded-lg border border-[#345575]/60 bg-[#0A1B30] px-3 py-2 text-[10px] text-[#A2B9D2]">
+                Neutral trend selected. Structural prices are optional.
               </p>
-            </div>
-          </aside>
+            )}
+          </section>
 
-          {/* RIGHT: STRUCTURE AND AOI */}
-          <div className="flex min-w-0 flex-col gap-3">
-            <section className="min-w-0 rounded-[20px] border border-[#126BB1] bg-[linear-gradient(145deg,rgba(5,24,46,0.93),rgba(4,16,33,0.94))] p-3.5 shadow-[0_0_28px_rgba(0,117,255,0.08),inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-4">
-              <div className="mb-3 flex items-center gap-2.5">
-                <span className="h-5 w-1.5 rounded-full bg-[#27C5FF] shadow-[0_0_12px_rgba(39,197,255,0.55)]" />
-                <div>
-                  <h2 className="text-[15px] font-bold text-white">
-                    Structural Prices
+          {/* AREAS OF INTEREST */}
+          <section className="tw-section-panel flex min-w-0 flex-col rounded-[20px] border border-[#1B4771] bg-[linear-gradient(145deg,rgba(6,25,47,0.93),rgba(4,17,34,0.95))] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+            <div className="mb-2.5 flex shrink-0 items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#168DFF]/60 bg-[#0878E7]/20 text-[11px] font-extrabold text-[#67C3FF]">
+                  2
+                </span>
+
+                <div className="min-w-0">
+                  <h2 className="text-[14px] font-bold text-white">
+                    Areas of Interest (AOI)
                   </h2>
-                  <p className="text-[10px] text-[#87A7C9]">
-                    Record the structure for the selected market direction.
+
+                  <p className="text-[10px] text-[#8BA8C7]">
+                    Two zones required. Third zone optional.
                   </p>
                 </div>
               </div>
 
-              <div className="grid min-w-0 grid-cols-1 gap-2.5 lg:grid-cols-2">
-                <StructuralCard
-                  title="Bullish Structure"
-                  type="bullish"
-                  selected={trend === "Bullish"}
-                  fields={[
-                    { key: "hh", label: "Higher High (HH)" },
-                    { key: "hl", label: "Higher Low (HL)" },
-                  ]}
-                  structure={structure}
-                  pair={normalizedPair}
-                  onChange={updateStructure}
-                />
+              <span className="shrink-0 rounded-lg border border-[#285987] bg-[#0B2947] px-2.5 py-1.5 text-[10px] font-bold text-[#85CBFF]">
+                {areas.length} / 3 zones
+              </span>
+            </div>
 
-                <StructuralCard
-                  title="Bearish Structure"
-                  type="bearish"
-                  selected={trend === "Bearish"}
-                  fields={[
-                    { key: "lh", label: "Lower High (LH)" },
-                    { key: "ll", label: "Lower Low (LL)" },
-                  ]}
-                  structure={structure}
-                  pair={normalizedPair}
-                  onChange={updateStructure}
-                />
-              </div>
+            <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {areas.map(renderArea)}
 
-              {trend === "Neutral" && (
-                <p className="mt-2 rounded-lg border border-[#345575]/60 bg-[#0A1B30] px-3 py-2 text-[10px] text-[#A2B9D2]">
-                  Neutral trend selected. Structural prices are optional.
-                </p>
-              )}
-            </section>
-
-            <section className="min-w-0 rounded-[20px] border border-[#1B4771] bg-[linear-gradient(145deg,rgba(6,25,47,0.93),rgba(4,17,34,0.95))] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:p-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#168DFF]/60 bg-[#0878E7]/20 text-[11px] font-extrabold text-[#67C3FF]">
-                    2
+              {areas.length === 2 && (
+                <button
+                  type="button"
+                  onClick={addThirdArea}
+                  className="tw-add-aoi flex min-h-[150px] min-w-0 flex-col items-center justify-center rounded-xl border border-dashed border-[#2673B1] bg-[#071A30]/75 p-3 text-center transition"
+                >
+                  <span className="tw-add-aoi-icon flex h-9 w-9 items-center justify-center rounded-full border border-[#149FFF] bg-[#0878E7]/20 text-[#65C9FF] shadow-[0_0_18px_rgba(21,159,255,0.22)]">
+                    <Plus size={20} />
                   </span>
-                  <div className="min-w-0">
-                    <h2 className="text-[15px] font-bold text-white">
-                      Areas of Interest (AOI)
-                    </h2>
-                    <p className="text-[10px] text-[#8BA8C7]">
-                      Two zones required. Third zone optional.
-                    </p>
-                  </div>
-                </div>
 
-                <span className="shrink-0 rounded-lg border border-[#285987] bg-[#0B2947] px-2.5 py-1.5 text-[10px] font-bold text-[#85CBFF]">
-                  {areas.length} / 3 zones
-                </span>
-              </div>
+                  <span className="mt-2 text-[11px] font-bold text-white">
+                    Add Third AOI
+                  </span>
 
-              <div className="grid min-w-0 grid-cols-1 gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
-                {areas.map(renderArea)}
-
-                {areas.length === 2 && (
-                  <button
-                    type="button"
-                    onClick={addThirdArea}
-                    className="flex min-h-[150px] min-w-0 flex-col items-center justify-center rounded-xl border border-dashed border-[#2673B1] bg-[#071A30]/75 p-3 text-center transition-all duration-200 hover:border-[#32B9FF] hover:bg-[#0A2747] hover:shadow-[0_0_22px_rgba(21,159,255,0.12)]"
-                  >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#149FFF] bg-[#0878E7]/20 text-[#65C9FF] shadow-[0_0_18px_rgba(21,159,255,0.22)]">
-                      <Plus size={22} />
-                    </span>
-                    <span className="mt-2 text-[12px] font-bold text-white">
-                      Add Third AOI
-                    </span>
-                    <span className="mt-1 text-[10px] text-[#91AFCE]">
-                      Optional additional zone
-                    </span>
-                  </button>
-                )}
-              </div>
-            </section>
-          </div>
+                  <span className="mt-1 text-[10px] text-[#91AFCE]">
+                    Optional additional zone
+                  </span>
+                </button>
+              )}
+            </div>
+          </section>
         </div>
 
-        {/* SAVE / DELETE BAR */}
-        <footer className="flex min-w-0 flex-col gap-2 rounded-[18px] border border-[#1B4771] bg-[linear-gradient(110deg,rgba(5,23,44,0.97),rgba(6,28,54,0.97))] p-3 shadow-[0_10px_30px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.045)] sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        {/* SAVE / DELETE ACTION BAR */}
+        <footer className="tw-footer flex min-w-0 shrink-0 flex-col gap-2 rounded-[18px] border border-[#1B4771] bg-[linear-gradient(110deg,rgba(5,23,44,0.97),rgba(6,28,54,0.97))] p-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.045)] sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div className="min-w-0">
             <p className="text-[10px] leading-4 text-[#A5BED8]">
-              Analysis is saved locally for each currency pair.
+              {currentSaved
+                ? `Saved analysis exists for ${normalizedPair}.`
+                : "Analysis is saved locally for each currency pair."}
             </p>
 
             {message && (
               <p
                 role="status"
                 aria-live="polite"
-                className={`mt-1 text-[10px] font-semibold ${
-                  isSuccessMessage ? "text-[#6EE7B7]" : "text-[#FF9BA9]"
+                className={`mt-0.5 text-[10px] font-semibold ${
+                  isSuccessMessage
+                    ? "tw-success-message text-[#6EE7B7]"
+                    : "text-[#FF9BA9]"
                 }`}
               >
                 {message}
               </p>
             )}
-
-            {currentSaved && !message && (
-              <p className="mt-1 text-[10px] font-semibold text-[#6EE7B7]">
-                Saved analysis exists for {normalizedPair}.
-              </p>
-            )}
           </div>
 
-          <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:items-center">
+          <div className="flex shrink-0 flex-row items-center justify-end gap-2">
             {currentSaved && (
               <button
                 type="button"
                 onClick={deleteAnalysis}
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#B54B61] bg-[#321725]/70 px-4 text-[10px] font-bold text-[#FFB0BC] transition hover:border-[#FF708A] hover:bg-[#512031] hover:text-white"
+                className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#B54B61] bg-[#321725]/70 px-3.5 text-[10px] font-bold text-[#FFB0BC] transition hover:border-[#FF708A] hover:bg-[#512031] hover:text-white"
               >
                 <Trash2 size={14} />
                 Delete Analysis
@@ -1005,15 +1103,337 @@ export default function TerminalPage() {
             <button
               type="button"
               onClick={saveAnalysis}
-              className="group inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#39B9FF] bg-gradient-to-r from-[#0878E7] to-[#0756D9] px-5 text-[11px] font-extrabold text-white shadow-[0_0_0_1px_rgba(35,169,255,0.18),0_0_22px_rgba(0,117,255,0.25),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-200 hover:-translate-y-0.5 hover:from-[#159FFF] hover:to-[#0878E7]"
+              className="tw-save-button group inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#39B9FF] bg-gradient-to-r from-[#0878E7] to-[#0756D9] px-4 text-[10px] font-extrabold text-white shadow-[0_0_0_1px_rgba(35,169,255,0.18),0_0_22px_rgba(0,117,255,0.25),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-200 hover:-translate-y-0.5 hover:from-[#159FFF] hover:to-[#0878E7]"
             >
-              <Save size={15} />
+              <Save size={14} />
               Save Market Analysis
-              <ChevronRight size={15} className="transition-transform group-hover:translate-x-1" />
+              <ChevronRight
+                size={14}
+                className="transition-transform group-hover:translate-x-1"
+              />
             </button>
           </div>
         </footer>
       </div>
+
+      {/* NEW TRADE PAGE-ONLY ANIMATIONS */}
+      <style jsx global>{`
+        .tw-workspace {
+          animation: tw-workspace-enter 550ms ease-out both;
+        }
+
+        .tw-control-panel,
+        .tw-footer,
+        .tw-section-panel {
+          position: relative;
+          isolation: isolate;
+        }
+
+        .tw-control-panel::after,
+        .tw-section-panel::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          pointer-events: none;
+          border-radius: inherit;
+          background: linear-gradient(
+            115deg,
+            transparent 15%,
+            rgba(85, 185, 255, 0.035) 48%,
+            transparent 78%
+          );
+          background-size: 220% 100%;
+          animation: tw-panel-reflection 12s ease-in-out infinite;
+        }
+
+        .tw-structure-card {
+          isolation: isolate;
+          transition:
+            border-color 250ms ease,
+            box-shadow 250ms ease,
+            transform 250ms ease;
+        }
+
+        .tw-structure-card::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          pointer-events: none;
+          opacity: 0;
+          transform: translateX(-110%);
+          background: linear-gradient(
+            110deg,
+            transparent 20%,
+            rgba(255, 255, 255, 0.075) 48%,
+            transparent 76%
+          );
+        }
+
+        .tw-structure-card:hover {
+          transform: translateY(-2px);
+        }
+
+        .tw-structure-card:hover::before {
+          opacity: 1;
+          animation: tw-card-sweep 850ms ease-out;
+        }
+
+        .tw-structure-bullish:hover {
+          border-color: rgba(42, 202, 174, 0.75);
+          box-shadow: 0 8px 24px rgba(14, 165, 145, 0.09);
+        }
+
+        .tw-structure-bearish:hover {
+          border-color: rgba(226, 105, 128, 0.75);
+          box-shadow: 0 8px 24px rgba(190, 65, 91, 0.09);
+        }
+
+        .tw-trend-button {
+          position: relative;
+          overflow: hidden;
+        }
+
+        .tw-trend-button[aria-pressed="true"] {
+          animation: tw-trend-select 280ms ease-out;
+        }
+
+        .tw-price-control:focus-within {
+          border-color: #24b8ff;
+          box-shadow:
+            0 0 0 3px rgba(21, 159, 255, 0.1),
+            0 0 18px rgba(21, 159, 255, 0.1);
+        }
+
+        .tw-aoi-card {
+          isolation: isolate;
+          transition:
+            border-color 250ms ease,
+            box-shadow 250ms ease,
+            transform 250ms ease;
+        }
+
+        .tw-aoi-card::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          pointer-events: none;
+          opacity: 0;
+          transform: translateX(-110%);
+          background: linear-gradient(
+            110deg,
+            transparent 20%,
+            rgba(67, 176, 255, 0.12) 48%,
+            transparent 76%
+          );
+        }
+
+        .tw-aoi-card:hover {
+          transform: translateY(-2px);
+          border-color: #3688c5;
+          box-shadow:
+            0 8px 24px rgba(0, 117, 255, 0.09),
+            inset 0 1px 0 rgba(255, 255, 255, 0.045);
+        }
+
+        .tw-aoi-card:hover::before {
+          opacity: 1;
+          animation: tw-card-sweep 900ms ease-out;
+        }
+
+        .tw-add-aoi {
+          transition:
+            border-color 250ms ease,
+            background-color 250ms ease,
+            box-shadow 250ms ease,
+            transform 250ms ease;
+        }
+
+        .tw-add-aoi:hover {
+          transform: translateY(-2px);
+          border-color: #32b9ff;
+          background-color: #0a2747;
+          box-shadow: 0 0 22px rgba(21, 159, 255, 0.12);
+        }
+
+        .tw-add-aoi-icon {
+          transition:
+            transform 300ms ease,
+            box-shadow 300ms ease;
+        }
+
+        .tw-add-aoi:hover .tw-add-aoi-icon {
+          transform: rotate(90deg);
+          box-shadow: 0 0 22px rgba(21, 159, 255, 0.35);
+        }
+
+        .tw-paste-reveal {
+          animation: tw-reveal 220ms ease-out both;
+          transform-origin: top;
+        }
+
+        .tw-pair-select {
+          transition:
+            border-color 220ms ease,
+            box-shadow 220ms ease,
+            background-color 220ms ease;
+        }
+
+        .tw-pair-transition {
+          animation: tw-pair-enter 350ms ease-out both;
+        }
+
+        .tw-save-button {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+        }
+
+        .tw-save-button::before {
+          content: "";
+          position: absolute;
+          inset: -2px;
+          z-index: -1;
+          pointer-events: none;
+          transform: translateX(-130%);
+          background: linear-gradient(
+            110deg,
+            transparent 25%,
+            rgba(255, 255, 255, 0.23) 50%,
+            transparent 75%
+          );
+        }
+
+        .tw-save-button:hover::before {
+          animation: tw-save-sweep 850ms ease-out;
+        }
+
+        .tw-success-message {
+          animation: tw-success-enter 380ms ease-out both;
+        }
+
+        @keyframes tw-workspace-enter {
+          from {
+            opacity: 0;
+            transform: translateY(5px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes tw-panel-reflection {
+          0%,
+          100% {
+            background-position: 100% 0;
+            opacity: 0.35;
+          }
+          50% {
+            background-position: 0% 0;
+            opacity: 0.8;
+          }
+        }
+
+        @keyframes tw-card-sweep {
+          from {
+            transform: translateX(-110%);
+          }
+          to {
+            transform: translateX(110%);
+          }
+        }
+
+        @keyframes tw-trend-select {
+          0% {
+            transform: scale(0.985);
+          }
+          65% {
+            transform: scale(1.012);
+          }
+          100% {
+            transform: scale(1);
+          }
+        }
+
+        @keyframes tw-reveal {
+          from {
+            opacity: 0;
+            transform: translateY(-5px) scaleY(0.96);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scaleY(1);
+          }
+        }
+
+        @keyframes tw-pair-enter {
+          from {
+            opacity: 0.65;
+            transform: translateY(5px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes tw-save-sweep {
+          from {
+            transform: translateX(-130%);
+          }
+          to {
+            transform: translateX(130%);
+          }
+        }
+
+        @keyframes tw-success-enter {
+          0% {
+            opacity: 0;
+            transform: translateY(3px);
+          }
+          70% {
+            opacity: 1;
+            transform: translateY(-1px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .tw-workspace,
+          .tw-pair-transition,
+          .tw-success-message,
+          .tw-paste-reveal,
+          .tw-trend-button[aria-pressed="true"] {
+            animation: none !important;
+          }
+
+          .tw-control-panel::after,
+          .tw-section-panel::after {
+            animation: none !important;
+          }
+
+          .tw-structure-card,
+          .tw-aoi-card,
+          .tw-add-aoi,
+          .tw-add-aoi-icon,
+          .tw-save-button,
+          .tw-pair-select {
+            transition: none !important;
+          }
+
+          .tw-structure-card:hover,
+          .tw-aoi-card:hover,
+          .tw-add-aoi:hover {
+            transform: none !important;
+          }
+        }
+      `}</style>
     </main>
   );
 }
